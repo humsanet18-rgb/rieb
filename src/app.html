@@ -1,0 +1,521 @@
+<title>រៀបស្នោ CNC</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Moul&display=swap">
+<style>
+/* Layout: a workshop bench. Left rail holds the job in order, the foam sheets lie on the right at true 100:48 proportion. */
+:root {
+  --bench: #eef2f3; --panel: #ffffff; --ink: #17252d; --muted: #566a75; --line: #d3dde1;
+  --foam: #fcfdfb; --bead: #e7edf0; --letter: #1f5f96; --letter-fill: #d3e4f1;
+  --wire: #d94c12; --wire-soft: #fbe6dc; --warn: #8a5a00; --warn-soft: #fdf1d6;
+  --display: "Moul", "Khmer OS Muol", "Khmer OS Muol Light", "Khmer UI", serif;
+  --body: "Battambang", "Khmer OS Battambang", "Khmer UI", "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bench: #10181d; --panel: #18232a; --ink: #e5edf1; --muted: #9db0ba; --line: #2c3b44;
+  --foam: #1d2a32; --bead: #243440; --letter: #a9d4f5; --letter-fill: #33607f;
+  --wire: #ff8148; --wire-soft: #41261a; --warn: #f2c766; --warn-soft: #3a2f14; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bench: #10181d; --panel: #18232a; --ink: #e5edf1; --muted: #9db0ba; --line: #2c3b44;
+  --foam: #1d2a32; --bead: #243440; --letter: #a9d4f5; --letter-fill: #33607f;
+  --wire: #ff8148; --wire-soft: #41261a; --warn: #f2c766; --warn-soft: #3a2f14; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bench); color: var(--ink); font: 15px/1.65 var(--body); }
+.shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start;
+  max-width: 1500px; margin: 0 auto; padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 920px) { .shell { grid-template-columns: minmax(0, 1fr); } }
+
+.brand { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.brand h1 { margin: 0; font: 400 30px/1.5 var(--display); letter-spacing: .01em; }
+.brand p { margin: 0; color: var(--muted); }
+
+.rail { display: grid; gap: 18px; min-width: 0; }
+.step { display: grid; gap: 10px; }
+.step h2 { margin: 0; font-size: 15px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.num { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: var(--ink); color: var(--panel); font-size: 13px; font-weight: 700; }
+
+.drop { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 18px 12px; cursor: pointer;
+  background: var(--panel); border: 1.5px dashed var(--muted); border-radius: 6px; }
+.drop:hover, .drop.over { border-color: var(--wire); background: var(--wire-soft); }
+.drop strong { font-weight: 700; }
+.drop span { color: var(--muted); font-size: 13px; }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.drop:focus-within { outline: 2px solid var(--wire); outline-offset: 2px; }
+
+.files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.file { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 8px; align-items: center;
+  padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.file .name { font-weight: 700; overflow-wrap: anywhere; line-height: 1.35; }
+.file .sub { grid-column: 1; color: var(--muted); font-size: 13px; }
+.file .warn { grid-column: 1 / -1; margin-top: 4px; padding: 4px 8px; font-size: 13px; line-height: 1.5;
+  color: var(--warn); background: var(--warn-soft); border-radius: 4px; }
+.qty { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 5px; }
+.qty b { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.qty button, .x { all: unset; cursor: pointer; width: 26px; height: 28px; display: grid; place-items: center; color: var(--muted); }
+.qty button:hover, .x:hover { color: var(--wire); }
+.qty button:focus-visible, .x:focus-visible { outline: 2px solid var(--wire); }
+.x { grid-row: 1 / span 2; grid-column: 3; font-size: 18px; }
+
+.mode { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.mode label { padding: 7px 6px; text-align: center; cursor: pointer; font-size: 14px; color: var(--muted); }
+.mode input { position: absolute; opacity: 0; }
+.mode label:has(input:checked) { background: var(--ink); color: var(--panel); font-weight: 700; }
+.mode label:has(input:focus-visible) { outline: 2px solid var(--wire); outline-offset: -2px; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.field { display: grid; gap: 2px; min-width: 0; }
+.field.wide { grid-column: 1 / -1; }
+.field label, .check { font-size: 13px; color: var(--muted); }
+input[type=number], input[type=text], select { width: 100%; padding: 6px 8px; font: inherit; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 5px; font-variant-numeric: tabular-nums; }
+input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--wire); outline-offset: 1px; }
+details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+details .fields { margin-top: 8px; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--ink); grid-column: 1 / -1; font-size: 14px; }
+
+.go { position: relative; overflow: hidden; width: 100%; padding: 12px; font: 700 17px/1.4 var(--body); cursor: pointer;
+  color: #fff; background: #c2410c; border: 0; border-radius: 6px; }
+.go:hover:not(:disabled) { background: #a63609; }
+.go:disabled { cursor: progress; }
+.go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.go i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #ffd3bd; }
+.hint { margin: 0; font-size: 13px; color: var(--muted); }
+.hint.stale { color: var(--warn); font-weight: 700; }
+
+.bench { display: grid; gap: 20px; min-width: 0; }
+.notice { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+.notice button { all: unset; cursor: pointer; color: var(--wire); font-weight: 700; }
+.notice button:focus-visible { outline: 2px solid var(--wire); }
+.notice.bad { color: var(--warn); background: var(--warn-soft); border-color: transparent; font-weight: 700; }
+
+.tally { display: flex; flex-wrap: wrap; gap: 8px 34px; align-items: flex-end; }
+.tally div { display: grid; }
+.tally dt { font-size: 13px; color: var(--muted); }
+.tally dd { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tally { margin: 0; }
+.tally .all { margin-left: auto; align-self: center; }
+.btn { font: 700 14px/1.4 var(--body); padding: 7px 14px; cursor: pointer; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--muted); border-radius: 5px; }
+.btn:hover { border-color: var(--wire); color: var(--wire); }
+.btn:focus-visible { outline: 2px solid var(--wire); outline-offset: 1px; }
+.btn.main { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.btn.main:hover { background: var(--wire); border-color: var(--wire); color: #fff; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.legend i { width: 18px; height: 11px; display: inline-block; background: var(--letter-fill); border: 1px solid var(--letter); }
+.legend i.w { height: 0; border: 0; border-top: 2px solid var(--wire); }
+.legend i.z { background: var(--warn-soft); border: 1px dashed var(--warn); }
+
+.sheet { display: grid; gap: 8px; min-width: 0; }
+.sheet header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.sheet h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.sheet .meta { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.sheet .acts { margin-left: auto; display: flex; gap: 6px; }
+.plate { width: 100%; height: auto; display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.plate .foam { fill: url(#beads); stroke: var(--muted); stroke-width: 1; }
+.plate .pt { fill: var(--letter-fill); stroke: var(--letter); stroke-width: .9; fill-rule: evenodd; }
+.plate .br { fill: none; stroke: var(--wire); stroke-width: 2.4; }
+.plate .st { fill: none; stroke: var(--wire); stroke-width: 2.4; }
+.plate .zone { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 6 4; }
+.plate .o { fill: var(--wire); }
+.plate text { fill: var(--muted); font: 13px var(--body); font-variant-numeric: tabular-nums; }
+.plate .tick { stroke: var(--muted); stroke-width: .8; }
+.plate .bead-a { fill: var(--foam); }
+.plate .bead-b { fill: var(--bead); }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 8px 16px;
+  color: var(--panel); background: var(--ink); border-radius: 6px; z-index: 5; }
+.next { margin: 0; font-size: 14px; color: var(--muted); max-width: 70ch; }
+@media (max-width: 560px) { .sheet .acts { margin-left: 0; } .tally .all { margin-left: 0; } .tally dd { font-size: 20px; } }
+</style>
+
+<div class="shell">
+  <div class="brand">
+    <h1>រៀបស្នោ</h1>
+    <p>រៀបអក្សរលើសន្លឹកស្នោ ហើយបង្កើតឯកសារ TAP សម្រាប់ Mach3</p>
+  </div>
+
+  <aside class="rail">
+    <section class="step">
+      <h2><span class="num">1</span>ដាក់ឯកសារ SVG</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="pick" accept=".svg,image/svg+xml" multiple>
+        <strong>អូសឯកសារមកទីនេះ ឬចុចជ្រើសរើស</strong>
+        <span>នាំចេញពី CorelDRAW ក្រោយ Convert to Curves</span>
+      </label>
+      <ul class="files" id="files"></ul>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">2</span>ទំហំស្នោ និងរបៀបរៀប</h2>
+      <div class="mode" role="radiogroup" aria-label="របៀបរៀប">
+        <label><input type="radio" name="mode" id="modeNest" value="nest" checked>រៀបស្វ័យប្រវត្តិ</label>
+        <label><input type="radio" name="mode" id="modeKeep" value="keep">រក្សាទីតាំងដើម</label>
+      </div>
+      <div class="fields">
+        <div class="field"><label for="sw">ទទឹងស្នោ (cm)</label><input type="number" id="sw" min="10" step="1" value="100"></div>
+        <div class="field"><label for="sh">កម្ពស់ស្នោ (cm)</label><input type="number" id="sh" min="10" step="1" value="48"></div>
+        <div class="field nestOnly"><label for="gap">ចន្លោះអក្សរ (mm)</label><input type="number" id="gap" min="1" step="1" value="5"></div>
+        <div class="field nestOnly"><label for="margin">គែមទុក (mm)</label><input type="number" id="margin" min="0" step="1" value="8"></div>
+        <div class="field wide"><label for="corners">ទុកកែងទំនេរ (ឧបករណ៍គៀបស្នោ)</label>
+          <select id="corners">
+            <option value="bottom" selected>កែងខាងក្រោម ២ (Y ធំ)</option>
+            <option value="top">កែងខាងលើ ២ (Y0)</option>
+            <option value="all">ទាំង ៤ កែង</option>
+            <option value="none">មិនទុក</option>
+          </select></div>
+        <p class="hint field wide" id="cornerHint" hidden>កែង X0 Y0 ក៏ទុកទំនេរដែរ ដូច្នេះលួសចាប់ផ្តើមក្រោយកែងនោះ។ សូមកំណត់សូន្យម៉ាស៊ីនឱ្យក្បាលមិនប៉ះឧបករណ៍គៀប។</p>
+        <div class="field cornerSize"><label for="cwl">ទទឹងកែងឆ្វេង (cm)</label><input type="number" id="cwl" min="0" step="0.5" value="15"></div>
+        <div class="field cornerSize"><label for="cwr">ទទឹងកែងស្ដាំ (cm)</label><input type="number" id="cwr" min="0" step="0.5" value="5"></div>
+        <div class="field wide cornerSize"><label for="ch">កម្ពស់កែង (cm)</label><input type="number" id="ch" min="0" step="0.5" value="5"></div>
+        <div class="field wide nestOnly"><label for="fill">ទិសរៀប</label>
+          <select id="fill">
+            <option value="rows" selected>រៀបទទឹង (ជាជួរ សល់បន្ទះខាងក្រោម)</option>
+            <option value="columns">រៀបកម្ពស់ (ជាសសរ សល់បន្ទះខាងស្ដាំ)</option>
+          </select></div>
+        <div class="field wide nestOnly"><label for="rot">បង្វិលអក្សរ</label>
+          <select id="rot">
+            <option value="0">មិនបង្វិល</option>
+            <option value="0,180">តែក្រឡាប់ 180°</option>
+            <option value="0,90,180,270" selected>រាល់ 90° (សន្សំស្នោល្អ)</option>
+            <option value="0,45,90,135,180,225,270,315">រាល់ 45° (យឺតជាង)</option>
+          </select></div>
+        <div class="field wide nestOnly"><label for="effort">រយៈពេលស្វែងរក</label>
+          <select id="effort">
+            <option value="3">លឿន (3 វិនាទី)</option>
+            <option value="8" selected>ធម្មតា (8 វិនាទី)</option>
+            <option value="20">ល្អបំផុត (20 វិនាទី)</option>
+          </select></div>
+      </div>
+      <details>
+        <summary>ការកំណត់ម៉ាស៊ីន</summary>
+        <div class="fields">
+          <div class="field"><label for="feed">ល្បឿនកាត់ F (mm/នាទី)</label><input type="number" id="feed" min="1" step="10" value="500"></div>
+          <div class="field"><label for="power">កម្តៅលួស S</label><input type="number" id="power" min="0" step="10" value="300"></div>
+          <div class="field wide"><label for="base">ឈ្មោះឯកសារចេញ (អក្សរឡាតាំង)</label><input type="text" id="base" value=""></div>
+          <label class="check"><input type="checkbox" id="startBox" checked>ប្រអប់ចាប់ផ្តើមនៅជ្រុង X0 Y0 (15 × 18 mm)</label>
+          <label class="check"><input type="checkbox" id="m5">បិទលួសដោយ M5 នៅចុងកម្មវិធី</label>
+        </div>
+      </details>
+    </section>
+
+    <section class="step">
+      <button class="go" id="go"><span id="goText">រៀបស្នោ</span><i id="bar"></i></button>
+      <p class="hint" id="hint"></p>
+    </section>
+  </aside>
+
+  <main class="bench" id="bench"></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="beads" width="9" height="9" patternUnits="userSpaceOnUse">
+    <rect class="bead-a" width="9" height="9" style="fill:var(--foam)"/>
+    <circle cx="2.5" cy="2.5" r="1.1" style="fill:var(--bead)"/><circle cx="7" cy="6.5" r="1.1" style="fill:var(--bead)"/>
+  </pattern>
+</defs></svg>
+
+<script>/*ENGINE*/</script>
+<script>window.SAMPLES = /*SAMPLES*/;</script>
+<script>
+(function () {
+  'use strict';
+  const E = window.FoamEngine;
+  const $ = id => document.getElementById(id);
+  document.documentElement.lang = 'km';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const START_BOX = { x: 1.5, y: 1, w: 15, h: 18 };
+  const state = { files: [], sheets: null, unplaced: 0, stale: false, running: false, sample: false, mode: 'nest', sw: 1000, sh: 480, job: 0 };
+
+  /* ---------- settings ---------- */
+  const IDS = ['sw', 'sh', 'gap', 'margin', 'corners', 'fill', 'cwl', 'cwr', 'ch', 'rot', 'effort', 'feed', 'power', 'base'];
+  const DATED = /^Foam \d{4}-\d\d-\d\d$/; // the automatic name follows today's date
+  const CHECKS = ['startBox', 'm5'];
+  try {
+    const saved = JSON.parse(localStorage.getItem('foamnest.v1') || '{}');
+    IDS.forEach(k => { if (saved[k] !== undefined) $(k).value = saved[k]; });
+    CHECKS.forEach(k => { if (saved[k] !== undefined) $(k).checked = saved[k]; });
+  } catch (e) { /* settings just stay at their defaults */ }
+  function remember() {
+    const s = {};
+    IDS.forEach(k => { s[k] = $(k).value; });
+    if (DATED.test(s.base)) delete s.base;
+    CHECKS.forEach(k => { s[k] = $(k).checked; });
+    try { localStorage.setItem('foamnest.v1', JSON.stringify(s)); } catch (e) { /* fine without it */ }
+  }
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (!$('base').value) $('base').value = 'Foam ' + today;
+  const num = (id, min) => { const v = parseFloat($(id).value); return isFinite(v) && v >= min ? v : min; };
+  const baseName = () => ($('base').value.replace(/[^A-Za-z0-9 _+.-]/g, '').trim()) || 'Foam';
+
+  /* ---------- files ---------- */
+  function addFile(name, text) {
+    const rec = { id: Date.now() + Math.random(), name, qty: 1, warns: [], parts: [], markers: [] };
+    let svg = null;
+    try { svg = E.parseSVG(text); } catch (e) { rec.warns.push('អានឯកសារនេះមិនបាន។ សូមនាំចេញជា SVG ពី CorelDRAW ម្ដងទៀត។'); }
+    if (svg) {
+      const b = E.buildParts(svg.shapes);
+      rec.parts = b.parts;
+      rec.markers = svg.markers;
+      rec.contours = b.parts.reduce((s, p) => s + p.outers.length + p.holes.length, 0);
+      if (!b.parts.length) rec.warns.push('រកមិនឃើញរូបក្នុងឯកសារនេះទេ។');
+      if (svg.textCount) rec.warns.push(`មានអក្សរ ${svg.textCount} កន្លែងមិនទាន់ Convert to Curves។ ផ្នែកនេះនឹងមិនត្រូវកាត់ទេ។`);
+      if (svg.imageCount) rec.warns.push(`បានរំលងរូបភាព ${svg.imageCount}។`);
+      if (svg.useCount) rec.warns.push(`មាន Symbol ${svg.useCount} ដែលមិនត្រូវបានកាត់។ សូម Revert to Group ក្នុង CorelDRAW។`);
+      if (svg.frames) rec.warns.push(`បានរំលងស៊ុមជុំវិញទំព័រ ${svg.frames}។`);
+      if (b.dupes) rec.warns.push(`មានរូបស្ទួនត្រួតលើគ្នា ${b.dupes}។ បានដកចេញ ដើម្បីកុំឱ្យលួសកាត់ពីរដង។`);
+      if (b.overlaps) rec.warns.push(`មានរូបប៉ះគ្នា ${b.overlaps} កន្លែង។ គួរ Weld ក្នុង CorelDRAW មុននឹងកាត់។`);
+      if (b.tiny) rec.warns.push(`បានរំលងចំណុចតូចៗ ${b.tiny}។`);
+      if (svg.open) rec.warns.push(`បានបិទខ្សែបើកចំហ ${svg.open}។ សូមពិនិត្យរូបនោះ។`);
+    }
+    state.files.push(rec);
+  }
+  async function takeFiles(list) {
+    const svgs = [...list].filter(f => /\.svg$/i.test(f.name) || f.type === 'image/svg+xml');
+    if (!svgs.length) { toast('សូមជ្រើសរើសឯកសារ .svg'); return; }
+    if (state.sample) { state.files = []; state.sheets = null; state.sample = false; }
+    for (const f of svgs) addFile(f.name, await f.text());
+    state.job++;
+    state.stale = !!state.sheets;
+    render();
+    if (!state.sheets) run();
+  }
+  $('pick').addEventListener('change', e => { takeFiles(e.target.files); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $('drop').classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) $('drop').classList.remove('over'); }));
+  document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files); });
+
+  $('files').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const f = state.files.find(x => String(x.id) === b.closest('li').dataset.id);
+    if (b.dataset.act === 'minus') f.qty = Math.max(1, f.qty - 1);
+    if (b.dataset.act === 'plus') f.qty = Math.min(99, f.qty + 1);
+    if (b.dataset.act === 'del') state.files = state.files.filter(x => x !== f);
+    state.job++;
+    if (!state.files.some(x => x.parts.length)) { state.sheets = null; state.sample = false; }
+    state.stale = !!state.sheets;
+    render();
+  });
+
+  /* ---------- run ---------- */
+  // Neither letters nor wire may enter these corners.
+  function cornerZones(W, H) {
+    const pick = $('corners').value, lw = num('cwl', 0) * 10, rw = num('cwr', 0) * 10, ch = num('ch', 0) * 10, out = [];
+    if (pick === 'none' || !ch) return out;
+    if (pick !== 'bottom') { if (lw) out.push({ x: 0, y: 0, w: lw, h: ch }); if (rw) out.push({ x: W - rw, y: 0, w: rw, h: ch }); }
+    if (pick !== 'top') { if (lw) out.push({ x: 0, y: H - ch, w: lw, h: ch }); if (rw) out.push({ x: W - rw, y: H - ch, w: rw, h: ch }); }
+    return out;
+  }
+  function finish(items, start, zones) {
+    const stroke = E.buildStroke(items, start, zones);
+    let x1 = 0, y1 = 0;
+    for (const it of items) for (const c of it.outers) for (const q of c) { if (q[0] > x1) x1 = q[0]; if (q[1] > y1) y1 = q[1]; }
+    let zoneHits = 0;
+    for (let i = 1; i < stroke.path.length; i++) if (zones.some(z => E.segHitsRect(stroke.path[i - 1], stroke.path[i], z))) zoneHits++;
+    return { items, start, stroke, zones, zoneHits, length: E.pathLength(stroke.path), area: items.reduce((s, p) => s + p.area, 0), x1, y1 };
+  }
+  async function run() {
+    if (state.running) return;
+    if (!state.files.some(f => f.parts.length)) { toast('សូមដាក់ឯកសារ SVG ជាមុនសិន'); return; }
+    state.running = true;
+    const job = state.job;
+    let sheets = null, unplaced = 0;
+    state.sw = num('sw', 10) * 10; state.sh = num('sh', 10) * 10;
+    state.mode = $('modeKeep').checked ? 'keep' : 'nest';
+    state.fill = $('fill').value;
+    remember();
+    $('go').disabled = true;
+    const paint = () => new Promise(r => setTimeout(r));
+    const seconds = state.quick ? 2 : +$('effort').value;
+    const zones = cornerZones(state.sw, state.sh);
+    try {
+      if (state.mode === 'keep') {
+        $('goText').textContent = 'កំពុងបង្កើតផ្លូវកាត់…';
+        await paint();
+        sheets = state.files.filter(f => f.parts.length).map(f => {
+          const b = f.markers.length ? E.bboxOf(f.markers[0]) : null;
+          const box = b ? { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 } : null;
+          return finish(f.parts, box ? { box } : { x: 0, y: 0 }, zones);
+        });
+      } else {
+        const parts = [];
+        state.files.forEach(f => { for (let i = 0; i < f.qty; i++) parts.push(...f.parts); });
+        // With a clamp at X0 Y0 the wire starts just past that corner instead of in it.
+        const atOrigin = zones.find(z => z.x === 0 && z.y === 0);
+        const startX = atOrigin ? atOrigin.w + 2 : START_BOX.x;
+        const box = $('startBox').checked ? Object.assign({}, START_BOX, { x: startX }) : null;
+        const point = { x: atOrigin ? startX : 0, y: atOrigin ? START_BOX.y : 0 };
+        const r = await E.nest(parts, {
+          sheetW: state.sw, sheetH: state.sh, gap: num('gap', 1), margin: num('margin', 0),
+          angles: $('rot').value.split(',').map(Number), seconds, startBox: box, zones, fill: $('fill').value
+        }, async p => {
+          $('goText').textContent = p.stage === 'fine' ? 'កំពុងតម្រឹមឱ្យជិត…' : p.sheets ? `កំពុងរៀប… ${p.sheets} សន្លឹក` : 'កំពុងរៀប…';
+          $('bar').style.width = Math.min(100, p.t * 100) + '%';
+          await paint();
+        });
+        unplaced = r.unplaced.length;
+        await paint();
+        sheets = r.sheets.map(items => finish(items, box ? { box } : point, zones));
+      }
+    } catch (e) {
+      console.error(e);
+      toast('មានបញ្ហាពេលរៀបស្នោ: ' + e.message);
+    }
+    state.running = false; state.quick = false;
+    $('go').disabled = false; $('goText').textContent = 'រៀបស្នោ'; $('bar').style.width = 0;
+    const current = job === state.job; // the files or settings may have changed while this ran
+    if (sheets && current) { state.sheets = sheets; state.unplaced = unplaced; state.stale = false; }
+    render();
+    if (!current && !state.sheets && state.files.some(f => f.parts.length)) run();
+  }
+  $('go').addEventListener('click', run);
+  IDS.concat(CHECKS).forEach(k => $(k).addEventListener('change', () => {
+    remember();
+    if (['feed', 'power', 'base', 'm5'].includes(k)) { render(); return; }
+    state.stale = !!state.sheets; state.job += state.running ? 1 : 0; render();
+  }));
+  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { state.stale = !!state.sheets; state.job += state.running ? 1 : 0; render(); }));
+
+  /* ---------- output ---------- */
+  let dlCap;
+  async function capability() {
+    if (dlCap === undefined) dlCap = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    return dlCap;
+  }
+  async function save(filename, data) {
+    const cap = await capability();
+    if (cap) {
+      try { await cap.save({ filename, data }); toast('បានរក្សាទុក ' + filename); }
+      catch (e) { if (e.code !== 'declined') toast('រក្សាទុកមិនបាន: ' + (e.message || e.code)); }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/plain' }));
+    a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('បានទាញយក ' + filename);
+  }
+  const sheetName = i => `${baseName()} ${String(i + 1).padStart(2, '0')}`;
+  function tapText(s, i) {
+    return E.toTAP(s.stroke.path, { name: sheetName(i) + '.tap', feed: num('feed', 1), power: num('power', 0), m5: $('m5').checked, date: new Date().toLocaleString('en-US').replace(',', '') });
+  }
+  const svgText = s => E.toSVG(s.items, state.sw, state.sh, s.start.box);
+  async function saveTap(i) {
+    const name = sheetName(i) + '.tap', text = tapText(state.sheets[i], i);
+    // Inside the claude.ai viewer .tap is not an allowed file type, so it travels in a zip.
+    if (await capability()) save(sheetName(i) + '.zip', E.makeZip([{ name, text }]));
+    else save(name, text);
+  }
+  function saveAll() {
+    const files = [];
+    state.sheets.forEach((s, i) => {
+      files.push({ name: sheetName(i) + '.tap', text: tapText(s, i) });
+      files.push({ name: sheetName(i) + '.svg', text: svgText(s) });
+    });
+    save(baseName() + '.zip', E.makeZip(files));
+  }
+  $('bench').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const i = +b.dataset.i;
+    if (b.dataset.act === 'tap') saveTap(i);
+    if (b.dataset.act === 'svg') save(sheetName(i) + '.svg', svgText(state.sheets[i]));
+    if (b.dataset.act === 'all') saveAll();
+    if (b.dataset.act === 'clear') { state.files = []; state.sheets = null; state.sample = false; render(); }
+  });
+
+  /* ---------- drawing ---------- */
+  let toastT;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3000); }
+  const fmtTime = min => { const m = Math.ceil(min), h = Math.floor(m / 60); return h ? `${h} ម៉ោង ${m % 60} នាទី` : `${m} នាទី`; };
+  const polyD = P => { let d = 'M'; for (let i = 0; i < P.length; i++) d += (i ? 'L' : '') + P[i][0].toFixed(1) + ' ' + P[i][1].toFixed(1); return d + 'z'; };
+  function plate(s) {
+    const W = state.sw, H = state.sh, m = 26, ticks = [];
+    for (let x = 100; x < W; x += 100) ticks.push(`<path class="tick" d="M${x} -7V0"/><text x="${x}" y="-11" text-anchor="middle">${x / 10}</text>`);
+    for (let y = 100; y < H; y += 100) ticks.push(`<path class="tick" d="M-7 ${y}H0"/><text x="-11" y="${y + 4}" text-anchor="end">${y / 10}</text>`);
+    const zones = s.zones.map(z => `<rect class="zone" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}"/>`).join('');
+    const parts = s.items.map(it => `<path class="pt" d="${it.outers.concat(it.holes).map(polyD).join('')}"/>`).join('');
+    const br = s.stroke.bridges.map(b => `M${b[0][0].toFixed(1)} ${b[0][1].toFixed(1)}L${b[1][0].toFixed(1)} ${b[1][1].toFixed(1)}`).join('');
+    const box = s.start.box;
+    return `<svg class="plate" viewBox="${-m - 8} ${-m} ${W + m + 18} ${H + m + 10}" role="img" aria-label="ប្លង់សន្លឹកស្នោ">` +
+      `<rect class="foam" width="${W}" height="${H}"/>${ticks.join('')}${zones}${parts}<path class="br" d="${br}"/>` +
+      (box ? `<rect class="st" x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"/>` : '') +
+      `<circle class="o" r="4"/><text x="-11" y="-11" text-anchor="end">0</text></svg>`;
+  }
+  function render() {
+    const keep = $('modeKeep').checked;
+    document.querySelectorAll('.nestOnly').forEach(n => { n.hidden = keep; });
+    $('startBox').closest('label').hidden = keep;
+    document.querySelectorAll('.cornerSize').forEach(n => { n.hidden = $('corners').value === 'none'; });
+    $('cornerHint').hidden = keep || !['top', 'all'].includes($('corners').value);
+    $('files').innerHTML = state.files.map(f => {
+      const sub = f.parts.length ? `${f.parts.length} ដុំ · ${f.contours} ខ្សែកាត់` : 'គ្មានរូប';
+      return `<li class="file" data-id="${f.id}"><span class="name">${esc(f.name)}</span><span class="sub">${sub}</span>` +
+        (keep ? '' : `<span class="qty" aria-label="ចំនួនច្បាប់"><button data-act="minus" aria-label="បន្ថយ">−</button><b>${f.qty}</b><button data-act="plus" aria-label="បន្ថែម">+</button></span>`) +
+        `<button class="x" data-act="del" aria-label="ដកឯកសារចេញ">×</button>` +
+        f.warns.map(w => `<div class="warn">${esc(w)}</div>`).join('') + '</li>';
+    }).join('');
+    const hint = $('hint');
+    hint.className = 'hint' + (state.stale ? ' stale' : '');
+    hint.textContent = state.stale ? 'មានការផ្លាស់ប្ដូរ។ សូមចុច “រៀបស្នោ” ម្ដងទៀត។'
+      : keep ? 'ឯកសារនីមួយៗជាមួយសន្លឹក។ កម្មវិធីបង្កើតតែផ្លូវកាត់ ដូច FCNC។' : '';
+
+    const bench = $('bench');
+    if (!state.sheets) {
+      bench.innerHTML = `<div class="notice">ដាក់ឯកសារ SVG នៅខាងឆ្វេង ដើម្បីចាប់ផ្តើមរៀបសន្លឹកស្នោ ${state.sw / 10} × ${state.sh / 10} cm។</div>`;
+      return;
+    }
+    if (!state.sheets.length) {
+      bench.innerHTML = `<div class="notice bad">គ្រប់ដុំធំជាងសន្លឹកស្នោ មិនអាចដាក់បាន។ សូមបង្រួម ឬពិនិត្យទំហំស្នោ។</div>`;
+      return;
+    }
+    const S = state.sheets, F = num('feed', 1);
+    const length = S.reduce((s, x) => s + x.length, 0), count = S.reduce((s, x) => s + x.items.length, 0);
+    const area = S.reduce((s, x) => s + x.area, 0);
+    const out = [];
+    if (state.sample) out.push(`<div class="notice"><span>នេះជាឧទាហរណ៍ពីឯកសារ Ba+1 01–04 របស់អ្នក។ ពេលដាក់ឯកសារថ្មី វានឹងជំនួសឧទាហរណ៍នេះ។</span><button data-act="clear">សម្អាត</button></div>`);
+    if (state.unplaced) out.push(`<div class="notice bad">មាន ${state.unplaced} ដុំធំជាងសន្លឹកស្នោ មិនអាចដាក់បាន។ សូមបង្រួម ឬបើកការបង្វិល។</div>`);
+    const outside = S.filter(s => { const b = E.bboxOf(s.stroke.path); return b.x0 < 0 || b.y0 < 0 || b.x1 > state.sw || b.y1 > state.sh; }).length;
+    const broken = S.filter(s => s.stroke.unlinked).length;
+    if (broken) out.push(`<div class="notice bad">មាន ${broken} សន្លឹកដែលមានខ្សែភ្ជាប់មិនគ្រប់។ កុំកាត់ សូមពិនិត្យឯកសារ។</div>`);
+    const inZone = S.filter(s => s.zoneHits).length;
+    if (inZone) out.push(`<div class="notice bad">មាន ${inZone} សន្លឹកដែលផ្លូវលួសចូលកែងទុកទំនេរ។ ក្បាលម៉ាស៊ីនអាចបុកឧបករណ៍គៀប។ សូមកុំកាត់ រហូតទាល់តែកែរួច។</div>`);
+    if (outside) out.push(`<div class="notice bad">មាន ${outside} សន្លឹកដែលផ្លូវកាត់ចេញក្រៅទំហំស្នោ។ សូមពិនិត្យក្នុង CorelDRAW។</div>`);
+    out.push(`<dl class="tally">
+      <div><dt>សន្លឹកស្នោ</dt><dd>${S.length}</dd></div>
+      <div><dt>ចំនួនដុំ</dt><dd>${count}</dd></div>
+      <div><dt>ប្រើស្នោ</dt><dd>${(area / (S.length * state.sw * state.sh) * 100).toFixed(0)}%</dd></div>
+      <div><dt>ប្រវែងកាត់</dt><dd>${(length / 1000).toFixed(1)} m</dd></div>
+      <div><dt>ពេលកាត់សរុប</dt><dd>${fmtTime(length / F)}</dd></div>
+      <button class="btn main all" data-act="all">ទាញយកទាំងអស់ (.zip)</button>
+    </dl>
+    <div class="legend"><span><i></i>អក្សរ</span><span><i class="w"></i>ផ្លូវលួសឆ្លងរវាងអក្សរ</span>${S[0].zones.length ? '<span><i class="z"></i>កែងទុកទំនេរ</span>' : ''}<span>ចំណុចក្រហមនៅជ្រុង = X0 Y0 ម៉ាស៊ីន</span></div>`);
+    S.forEach((s, i) => {
+      const byColumn = state.mode === 'nest' && state.fill === 'columns';
+      const left = Math.floor(((byColumn ? state.sw - s.x1 : state.sh - s.y1)) / 10);
+      const strip = byColumn ? `${left} × ${state.sh / 10}` : `${state.sw / 10} × ${left}`;
+      out.push(`<section class="sheet"><header><h3>សន្លឹក ${i + 1}</h3>
+        <span class="meta">${s.items.length} ដុំ · ${(s.area / (state.sw * state.sh) * 100).toFixed(0)}% · ${(s.length / 1000).toFixed(1)} m · ${fmtTime(s.length / F)}${left >= 5 ? ` · សល់បន្ទះ ${strip} cm` : ''}</span>
+        <span class="acts"><button class="btn" data-act="tap" data-i="${i}">ទាញយក TAP</button><button class="btn" data-act="svg" data-i="${i}">SVG</button></span></header>${plate(s)}</section>`);
+    });
+    out.push('<p class="next">បន្ទាប់ពីទាញយក បើកឯកសារ .tap ក្នុង Mach3 ដោយ File → Load G-Code ហើយកំណត់សូន្យ X Y នៅជ្រុងស្នោដូចសព្វមួយដង។ ឯកសារ SVG អាចបើកកែក្នុង CorelDRAW រួចដាក់ចូលវិញដោយរើស “រក្សាទីតាំងដើម”។</p>');
+    bench.innerHTML = out.join('');
+  }
+
+  /* ---------- open on the sample job ---------- */
+  (window.SAMPLES || []).forEach(s => addFile(s.name, s.text));
+  state.sample = state.files.length > 0;
+  state.quick = true;
+  render();
+  setTimeout(run, 50);
+})();
+</script>
