@@ -161,3 +161,15 @@ Planned in [UX_AUDIT_2026-11.md](UX_AUDIT_2026-11.md). Each item is a real tool.
 | Check before cutting | One list for the page, as Send to production takes it: open lines, tiny pieces and repeated outlines, and groups of separate objects that overlap. Each row has **Show them** and a fix: Close, Clean or Join each group. Each fix is one undo step | `vector-engine/checks.ts`, `design/CheckPanel.tsx`; CNC menu and the Output section |
 
 Settings has no Export or Advanced category, because there are no export or advanced settings to put in them. Export choices stay in the Export window, where they are used.
+
+## One panel on the right, like a photo editor (2026-11-03, after workshop feedback)
+
+On a 1366 × 768 laptop the Arrange, Cutting path, G-code and Designs screens had a panel on each side of the sheet, and both showed the same totals, so the sheet was only about 720 px wide. Now:
+
+- The tools and dock stay on the left, the sheet is in the middle, and there is one panel on the right, as in Photoshop. You can widen it by dragging its left edge (the width is remembered) or hide it with its button.
+- The selected pieces appear as the first card in that panel, so selecting a piece no longer changes the sheet's width or moves the sheet under the cursor.
+- The layout and sheet totals (sheets, pieces, area, usage, waste, cut length, time, leftover) are shown once, in the Arrangement card on the Arrange screen and in a "This layout" card on the other screens.
+- On short screens the icon dock packs more tightly, so every item stays visible at 768 px height.
+- On the Design screen, a narrow properties panel shows the name only on the open tab; the other tabs show their icon, with the name as a tooltip.
+
+At 1366 px the sheet on the Arrange screen went from 65 % to 94 % zoom. Phones keep the bottom sheet.

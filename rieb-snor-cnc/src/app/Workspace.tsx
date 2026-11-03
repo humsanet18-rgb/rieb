@@ -1,11 +1,10 @@
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../components/icons';
 import { IconButton, PanelCard, Stat } from '../components/ui';
 import { PathPanel } from '../features/cutting-path/PathPanel';
 import { RowList } from '../features/cutting-path/RowList';
 import { EditorPanel } from '../features/editor/EditorPanel';
-import { PropertiesPanel } from '../features/geometry/PropertiesPanel';
-import { layoutStats } from '../features/nesting/model';
+import { JobTotals, ResizeHandle, SelectionCard } from '../features/geometry/PropertiesPanel';
 import { LayoutTable, layoutOutdated } from '../features/nesting/NestPanel';
 import { SheetCanvas } from '../features/preview/SheetCanvas';
 import { DesignsPanel } from '../features/svg-import/DesignsPanel';
@@ -22,16 +21,13 @@ function NestSummary() {
   const { t } = useT();
   const project = useStore(projectStore, s => s.project);
   const layout = activeLayout(project);
-  const stats = useMemo(() => (layout ? layoutStats(layout, project.designs) : null), [layout, project.designs]);
   return (
     <>
-      {stats ? (
-        <dl className="stats">
-          <Stat label={t('props.sheets')} value={stats.sheets} />
-          <Stat label={t('props.utilization')} value={`${(stats.utilization * 100).toFixed(1)}%`} />
-          <Stat label={t('props.waste')} value={`${(stats.waste * 100).toFixed(1)}%`} />
-          <Stat label={t('nest.mode')} value={t(`nest.mode.${project.settings.mode}`)} />
-        </dl>
+      {layout ? (
+        <>
+          <JobTotals layout={layout} />
+          <dl className="stats"><Stat label={t('nest.mode')} value={t(`nest.mode.${project.settings.mode}`)} /></dl>
+        </>
       ) : <p className="hint">{t(project.designs.length ? 'nestm.runFirst' : 'nestm.p.noDesigns')}</p>}
       {layoutOutdated(project, layout) && <p className="notice warn" data-testid="stale-summary">{t('nest.stale')}</p>}
       {layout && layout.unplaced.length > 0 && <p className="notice bad" data-testid="unplaced-summary">{t('nest.unplaced', { n: layout.unplaced.length })}</p>}
@@ -40,6 +36,17 @@ function NestSummary() {
       </button>
     </>
   );
+}
+
+/** The totals on screens whose own cards do not already show them. */
+function JobCard() {
+  const { t } = useT();
+  const layout = useStore(projectStore, s => activeLayout(s.project));
+  return layout ? (
+    <PanelCard title={t('props.job')} icon="layers" testId="job-card" actions={<span className="best-label">{t('nest.best')} #{layout.number}</span>}>
+      <JobTotals layout={layout} head={false} />
+    </PanelCard>
+  ) : null;
 }
 
 function Controls({ section }: { section: Section }): ReactNode {
@@ -55,6 +62,7 @@ function Controls({ section }: { section: Section }): ReactNode {
       </div>
       {!importOpen && <ImportFailures />}
       <PanelCard title={t('card.designs')} icon="file"><DesignsPanel /></PanelCard>
+      <JobCard />
     </>;
     case 'nest': return <>
       <PanelCard title={t('card.arrange')} icon="nest"><NestSummary /></PanelCard>
@@ -62,15 +70,16 @@ function Controls({ section }: { section: Section }): ReactNode {
       {/* The cut order needs a layout; until then the card would only say so. */}
       {layouts > 0 && <PanelCard title={t('card.sequence')} icon="path" testId="sequence-card"><RowList /></PanelCard>}
     </>;
-    case 'path': return <PathPanel />;
-    case 'editor': return <EditorPanel />;
+    case 'path': return <><PathPanel /><JobCard /></>;
+    case 'editor': return <><EditorPanel /><JobCard /></>;
     default: return null;
   }
 }
 
 /**
- * Left: the screen's results and its workflow button. Centre: the sheet. Right: what is selected and the job totals.
- * The right panel steps aside while it has nothing to show (no layout and nothing selected), so the sheet gets the width.
+ * The sheet, with one panel docked on its right, as in a photo editor: the selected pieces on top, then the screen's
+ * results, the job totals and its workflow button. Selecting a piece never changes the sheet's width. (The panel is
+ * still called "left" inside the app, so saved preferences keep working.)
  */
 export function Workspace() {
   const { t } = useT();
@@ -78,22 +87,22 @@ export function Workspace() {
   const panels = useStore(uiStore, s => s.panels);
   const drawer = useStore(uiStore, s => s.drawer);
   const width = useStore(uiStore, s => s.propsWidth);
-  const noLayout = useStore(projectStore, s => !activeLayout(s.project)), selected = useStore(uiStore, s => s.selected.length);
-  const idle = noLayout && !selected;
   const next = NEXT[section], tool = toolForSection(section);
   return (
-    <div className={'workspace' + (panels.left ? '' : ' no-left') + (panels.right ? '' : ' no-right') + (idle ? ' props-idle' : '')} data-drawer={drawer ?? ''}
+    <div className={'workspace' + (panels.left ? '' : ' no-left')} data-drawer={drawer ?? ''}
       style={{ '--rw-user': `${width}px` } as CSSProperties}>
+      <SheetCanvas />
       <aside className="side left" aria-label={t(tool.label)} data-testid="side-panel">
+        <ResizeHandle />
         <header className="side-head">
           <span className="side-icon"><Icon name={tool.icon} /></span>
           <div className="side-title">
             <h2>{t(tool.label)}</h2>
             <p>{t(`sec.${section}.sub` as Key)}</p>
           </div>
-          <IconButton icon="panelLeft" label={t('panel.hide')} onClick={() => togglePanel('left')} testId="hide-panel" />
+          <IconButton icon="panelRight" label={t('panel.hide')} onClick={() => togglePanel('left')} testId="hide-panel" />
         </header>
-        <div className="side-body" key={section}><Controls section={section} /></div>
+        <div className="side-body" key={section}><SelectionCard /><Controls section={section} /></div>
         {next && (
           <footer className="side-foot">
             <button type="button" className="btn block" onClick={() => runTool(next)} data-testid="next-section">
@@ -102,9 +111,6 @@ export function Workspace() {
           </footer>
         )}
       </aside>
-      <SheetCanvas />
-      <PropertiesPanel />
-      {drawer === 'right' && <div className="scrim right" onClick={() => uiStore.patch({ drawer: null })} aria-hidden="true" />}
     </div>
   );
 }

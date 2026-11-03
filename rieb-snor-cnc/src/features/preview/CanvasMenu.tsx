@@ -75,7 +75,7 @@ export function CanvasMenu({ x, y, fit, onClose }: { x: number; y: number; fit: 
       <Item icon="fit" label={t('canvas.fit')} onClick={fit} testId="menu-fit" />
       <Item icon="panelRight" label={t('panel.props')} onClick={() => {
         const s = uiStore.get();
-        if (isNarrow('right')) uiStore.patch({ drawer: 'right' }); else if (!s.panels.right) togglePanel('right');
+        if (isNarrow('left')) uiStore.patch({ drawer: 'left' }); else if (!s.panels.left) togglePanel('left');
       }} testId="menu-props" />
       <hr />
       <Item icon="sliders" label={t('nestm.open')} onClick={() => openModal('nest')} testId="menu-nesting" />

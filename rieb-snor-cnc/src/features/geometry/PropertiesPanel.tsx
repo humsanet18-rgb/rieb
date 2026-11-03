@@ -1,16 +1,16 @@
 import { useMemo, type PointerEvent } from 'react';
 import { formatDuration, useT } from '../../app/i18n';
 import { Icon } from '../../components/icons';
-import { IconButton, NumberField, Stat } from '../../components/ui';
+import { IconButton, NumberField, PanelCard, Stat } from '../../components/ui';
 import { activeLayout, activeProfile, projectStore, setLayout } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
-import { PROPS_WIDTH, savePrefs, togglePanel, uiStore } from '../../stores/ui-store';
+import { PROPS_WIDTH, savePrefs, uiStore } from '../../stores/ui-store';
 import type { Layout, PlacedPiece } from '../../types/project';
 import { itemBox, layoutStats, moveToSheet, partOf, placeItem, positionPiece, rotatePiece, sheetItems, unionBox, updatePiece } from '../nesting/model';
 import { AlignTools } from './AlignTools';
 
 /** Drag (or arrow keys) on the panel's left edge to widen it; the width is remembered. */
-function ResizeHandle() {
+export function ResizeHandle() {
   const { t } = useT();
   const width = useStore(uiStore, s => s.propsWidth);
   const set = (w: number) => uiStore.patch({ propsWidth: Math.round(Math.min(PROPS_WIDTH.max, Math.max(PROPS_WIDTH.min, w))) });
@@ -35,7 +35,8 @@ function ResizeHandle() {
   );
 }
 
-export function PropertiesPanel() {
+/** The selected pieces, as the first card of the panel beside the sheet; nothing while none is selected. */
+export function SelectionCard() {
   const { t } = useT();
   const project = useStore(projectStore, s => s.project);
   const selected = useStore(uiStore, s => s.selected);
@@ -44,20 +45,11 @@ export function PropertiesPanel() {
     const keys = new Set(selected);
     return layout?.sheets.flatMap(s => s.pieces).filter(p => keys.has(p.key)) ?? [];
   }, [layout, selected]);
+  if (!layout || !pieces.length) return null;
   return (
-    <aside className="side right props" aria-label={t('props.title')} data-testid="props">
-      <ResizeHandle />
-      <header className="side-head compact">
-        <h2>{t('props.title')}</h2>
-        <IconButton icon="panelRight" label={t('panel.hideProps')} onClick={() => togglePanel('right')} testId="hide-props" />
-      </header>
-      <div className="side-body">
-        {layout && pieces.length === 1 ? <PieceProps layout={layout} piece={pieces[0]} />
-          : layout && pieces.length > 1 ? <MultiProps layout={layout} pieces={pieces} />
-          : <p className="empty-note">{t('props.none')} <small>{t('props.selectHint')}</small></p>}
-        {layout && <SheetSummary layout={layout} />}
-      </div>
-    </aside>
+    <PanelCard title={t('props.title')} icon="sliders" testId="props">
+      {pieces.length === 1 ? <PieceProps layout={layout} piece={pieces[0]} /> : <MultiProps layout={layout} pieces={pieces} />}
+    </PanelCard>
   );
 }
 
@@ -137,7 +129,8 @@ function PieceProps({ layout, piece }: { layout: Layout; piece: PlacedPiece }) {
   );
 }
 
-function SheetSummary({ layout }: { layout: Layout }) {
+/** The layout's totals and the shown sheet's; they sit in the screen's own panel, so the right one is only for a selection. */
+export function JobTotals({ layout, head = true }: { layout: Layout; head?: boolean }) {
   const { t, lang } = useT();
   const project = useStore(projectStore, s => s.project);
   const index = useStore(uiStore, s => Math.min(s.sheet, Math.max(0, layout.sheets.length - 1)));
@@ -160,7 +153,7 @@ function SheetSummary({ layout }: { layout: Layout }) {
   }, [sheet, layout, project.designs]);
   return (
     <>
-      <h3 className="mini-head">{t('props.job')} <span className="best-label">{t('nest.best')} #{layout.number}</span></h3>
+      {head && <h3 className="mini-head">{t('props.job')} <span className="best-label">{t('nest.best')} #{layout.number}</span></h3>}
       <dl className="stats" data-testid="layout-stats">
         <Stat label={t('props.sheets')} value={stats.sheets} testId="stat-sheets" />
         <Stat label={t('props.pieces')} value={stats.pieces} testId="stat-pieces" />

@@ -26,7 +26,6 @@ export function CanvasToolbar({ layout, index, fit, zoom, scale }: {
   return (
     <div className="canvas-bar" role="toolbar" aria-label={t('canvas.layers')} data-single={total <= 1 || undefined}>
       <div className="group">
-        <span className="tb-left"><IconButton icon="panelLeft" label={t('panel.show')} onClick={() => togglePanel('left')} testId="show-panel" /></span>
         <IconButton icon="left" label={t('canvas.prev')} disabled={index <= 0} onClick={() => go(index - 1)} testId="prev-sheet" />
         <span className="sheet-label" data-testid="sheet-label">{total ? t('canvas.sheetOf', { n: index + 1, total }) : '—'}</span>
         <IconButton icon="right" label={t('canvas.next')} disabled={index >= total - 1} onClick={() => go(index + 1)} testId="next-sheet" />
@@ -53,7 +52,7 @@ export function CanvasToolbar({ layout, index, fit, zoom, scale }: {
             ))}
           </div>
         </details>
-        <span className="tb-right"><IconButton icon="panelRight" label={t('panel.showProps')} onClick={() => togglePanel('right')} testId="show-props" /></span>
+        <span className="tb-left"><IconButton icon="panelRight" label={t('panel.show')} onClick={() => togglePanel('left')} testId="show-panel" /></span>
       </div>
     </div>
   );

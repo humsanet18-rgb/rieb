@@ -208,7 +208,7 @@ export function ModalTabs<T extends string>({ tabs, active, onChange, label }: {
     <div className="modal-tabs" role="tablist" aria-label={label}>
       {tabs.map((x, i) => (
         <button key={x.id} type="button" role="tab" id={`${id}-${x.id}`} aria-selected={x.id === active} tabIndex={x.id === active ? 0 : -1}
-          className={x.id === active ? 'on' : ''} onClick={() => onChange(x.id)} onKeyDown={e => move(e, i)} data-testid={`tab-${x.id}`}>
+          className={x.id === active ? 'on' : ''} onClick={() => onChange(x.id)} onKeyDown={e => move(e, i)} title={x.label} data-testid={`tab-${x.id}`}>
           {x.icon && <Icon name={x.icon} size={16} />}<span>{x.label}</span>
           {x.state && <i className={`dot ${x.state === 'ok' ? 'done' : x.state === 'warn' ? 'stale' : 'errors'}`} aria-hidden="true" />}
         </button>
