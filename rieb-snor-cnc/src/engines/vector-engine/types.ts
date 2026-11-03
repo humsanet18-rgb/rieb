@@ -33,6 +33,22 @@ export interface PathItem extends ItemBase {
   subpaths: Subpath[];
   matrix: Matrix;
   style: VStyle;
+  /** How overlapping subpaths fill. Absent is even-odd, as before; text converted without joining is non-zero, as fonts are drawn. */
+  fillRule?: 'nonzero';
+  /** Set on curves made by the Text tool, so the text can be opened and changed again. */
+  text?: TextSource;
+}
+
+/** What the Text tool was given; stored with the curves it made. */
+export interface TextSource {
+  text: string;
+  font: string;
+  refGlyph: string;
+  refHeight: number;
+  align: 'left' | 'center' | 'right';
+  lineGap: number;
+  tracking: number;
+  joined: boolean;
 }
 
 export interface GroupItem extends ItemBase {
@@ -42,7 +58,7 @@ export interface GroupItem extends ItemBase {
 
 export type VItem = PathItem | GroupItem;
 
-export type ShapeKind = 'path' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand' | 'curves';
+export type ShapeKind = 'path' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand' | 'curves' | 'text';
 
 export interface VLayer { id: string; name: string; visible: boolean; locked: boolean; items: VItem[] }
 

@@ -45,6 +45,19 @@
 - An island inside a hole is a separate piece of foam, so nesting may place it anywhere.
 - Limits: 20 MB per file, 200,000 elements, 2,000,000 points, and `<use>` depth 8.
 
+## Khmer Text tool
+
+- Exact outlines come only from font files the app can read: the built-in Rieb CNC Khmer and uploaded .ttf or .otf files.
+  - Installed system fonts and .woff or .woff2 uploads are still traced from the screen. The panel says so, and the result is approximate.
+  - On a 40 mm test the trace stayed within 0.5 mm of the true outline, with the area within 2 %.
+- The Text tool keeps the settings each text was made from, so it can be edited again.
+  - Join, Separate and Clean make ordinary curves, so **Edit text** is no longer offered on the result.
+  - Moving keeps the text. A resize or rotation does not survive an edit, because the edit rebuilds the curves from the reference height.
+- Letter spacing is added only between whole clusters, so a consonant keeps its coeng and vowels. Kerning comes from the font.
+- Only left-to-right text is supported. Mixed Khmer and Latin works. Right-to-left scripts do not.
+- The Rieb CNC Khmer face is heavy and display-like, so long hint texts in Khmer are harder to read in it than in Battambang. It applies only to Khmer characters, not to Latin letters or numbers.
+- Joining uses a Clipper union with a 0.002 mm clean-up. Separate keeps each outer outline with its own holes. It does not break a letter into strokes.
+
 ## Project storage
 
 - Projects are stored in this browser on this device. Clearing browser data deletes them, and a private window may not keep them. Export a backup.

@@ -42,3 +42,26 @@ No control was added for these, so the UI has no fake controls:
 - Kerf offset. It is explained in a card on Cutting Path but not applied to the geometry.
 - Sending to the machine. The app writes TAP files; Mach3 loads them.
 - Uploaded fonts last only for the session.
+
+## Tool-based Design workspace (2026-11-03)
+
+The Design workspace now works like CorelDRAW or Photoshop: pick a tool on the left, set it on the right, see the result on the page.
+
+- **Top bar.** The six job steps (Create → Convert → Arrange → Nest → Validate → Export) are shown with their state. Beside them is one **Next action** button, for example *Type Khmer text*, then *Add to nesting*, then *Nest the pieces*.
+  - Step names show from 1680 px; narrower bars show the numbers, with the names in tooltips.
+  - Below 1200 px only the Next action stays, and below 1024 px it is icon-only.
+- **Main toolbar** (default set): New, Open, Save, Undo, Redo, Import SVG, Text, Convert to curves, Join, Separate, Clean, Arrange, Align centre, Distribute, Fit page, Focus, Add to nesting, Export SVG, Export TAP, Settings, Help.
+  - Toolbars that were saved with the old default are upgraded. Customised toolbars are left alone.
+- **Toolbox** in labelled groups:
+  - Design: Select, Move, Text, Import SVG, Zoom, Pan.
+  - Typography: Font, Text size, Reference letter, Alignment, Line spacing, Convert to curves. Each opens the Text tool with that field focused.
+  - Vector: Select curves, Join, Separate, Clean, Duplicate, Delete.
+  - Layout: Arrange, Align (jumps to the Align section), Distribute, Same-height rows, Nesting.
+  - Draw: the shape tools.
+  - It is two columns wide, and one column below 900 px.
+- **Properties panel** follows the context:
+  - With the Text tool: text, font, reference letter and height, alignment, line spacing, live size. Letter spacing and joining are under Advanced. The panel has one big Convert button.
+  - With an object selected: name, position, size, rotation, Edit text (for text curves), then the Curves, Align & distribute and Output sections.
+  - With Nesting: sheet, gaps, arrangement, clamps and search time (under Advanced), and Send & nest.
+  - Otherwise: the Object, Style, Layers and Page tabs as before.
+- **Phones.** The panel is a bottom sheet over the canvas, and the Convert button stays visible at its foot.

@@ -6,12 +6,14 @@ import { shopEn, shopKm } from './i18n-shop';
 import { uiEn, uiKm } from './i18n-ui';
 import { modalEn, modalKm } from './i18n-modal';
 import { designEn, designKm } from './i18n-design';
+import { toolsEn, toolsKm } from './i18n-tools';
 
 const en = {
   ...shopEn,
   ...uiEn,
   ...modalEn,
   ...designEn,
+  ...toolsEn,
   'app.name': 'រៀបអក្សរ CNC',
   'app.tagline': 'Foam nesting and Mach3 toolpaths',
   'nav.new': 'New', 'nav.open': 'Open', 'nav.save': 'Save', 'nav.undo': 'Undo', 'nav.redo': 'Redo',
@@ -129,6 +131,7 @@ const km: Record<Key, string> = {
   ...uiKm,
   ...modalKm,
   ...designKm,
+  ...toolsKm,
   'app.name': 'រៀបអក្សរ CNC',
   'app.tagline': 'រៀបស្នោ និងបង្កើតផ្លូវកាត់សម្រាប់ Mach3',
   'nav.new': 'ថ្មី', 'nav.open': 'បើក', 'nav.save': 'រក្សាទុក', 'nav.undo': 'ថយក្រោយ', 'nav.redo': 'ទៅមុខវិញ',

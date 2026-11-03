@@ -2,9 +2,9 @@ import { tr } from '../../app/i18n';
 import { buildParts } from '../../engines/geometry-engine/parts';
 import { parseSvg, SvgImportError } from '../../engines/svg-parser/parse-svg';
 import {
-  addItems, addLayer, alignItems, breakApart, cloneForPaste, combineItems, distributeItems, documentToSVG, duplicateItems, editable,
-  emptyDocument, findTop, groupItems, itemBBox, moveToLayer, patchLayer, polygonsToItem, removeItems, removeLayer, reorder, reverseItems,
-  rotateAbout, scaleAbout, selectionBBox, skewAbout, styleItems, toPolygons, transformItems, translate, ungroupItems, updateItems,
+  addItems, addLayer, alignItems, arrangeItems, breakApart, cleanItems, cloneForPaste, combineItems, distributeItems, documentToSVG, duplicateItems, editable,
+  emptyDocument, findTop, groupItems, itemBBox, joinItems, moveToLayer, patchLayer, polygonsToItem, removeItems, removeLayer, reorder, reverseItems,
+  rotateAbout, scaleAbout, selectionBBox, separateItems, skewAbout, styleItems, toPolygons, transformItems, translate, ungroupItems, updateItems, walk,
   type AlignMode, type Order
 } from '../../engines/vector-engine/document';
 import type { VectorDocument, VItem, VLayer, VStyle } from '../../engines/vector-engine/types';
@@ -158,6 +158,52 @@ export function breakApartSelection(): void {
   if (out.length) select(out);
 }
 
+/* ---------- curves ---------- */
+
+/** Join curves: welds the chosen objects (or the one chosen object's own parts) into clean outlines for cutting. */
+export function joinSelection(): void {
+  const ids = selection();
+  if (!ids.length) return;
+  let id: string | null = null, open = 0;
+  editDoc(d => { const r = joinItems(d, ids, tr('design.joined.name')); id = r.id; open = r.open; return r.doc; });
+  if (!id) { toast(tr('design.join.none'), true); return; }
+  select([id]);
+  toast(tr('design.join.done') + (open ? ' ' + tr('design.send.open', { n: open }) : ''));
+}
+
+/** Separate curves: one object per piece of foam, holes kept with their letter. */
+export function separateSelection(): void {
+  const ids = selection();
+  let out: string[] = [];
+  editDoc(d => { const r = separateItems(d, ids); out = r.ids; return r.doc; });
+  if (out.length) { select(out); toast(tr('design.separate.done', { n: out.length })); }
+  else toast(tr('design.separate.none'));
+}
+
+/** Clean curves: drops duplicates, specks and repeated nodes, and says what it removed. */
+export function cleanSelection(): void {
+  const ids = selection();
+  if (!ids.length) return;
+  let report = { duplicates: 0, tiny: 0, points: 0 };
+  editDoc(d => { const r = cleanItems(d, ids); report = r.report; return r.doc; });
+  const total = report.duplicates + report.tiny + report.points;
+  toast(total ? tr('design.clean.done', { dupes: report.duplicates, tiny: report.tiny, points: report.points }) : tr('design.clean.none'));
+}
+
+/** Selects every curve on the page that can be changed. */
+export function selectCurves(): void {
+  const doc = currentDoc();
+  select(editable(doc, doc.layers.flatMap(l => l.items.filter(i => [...walk([i])].some(w => w.item.type === 'path')).map(i => i.id))));
+}
+
+/** Lays the chosen objects (or all of them) out in rows across the page, the copy offset apart. */
+export function arrangeSelection(): void {
+  const doc = currentDoc(), ids = selection().length ? selection() : editable(doc, doc.layers.flatMap(l => l.items.map(i => i.id)));
+  if (!ids.length) return;
+  editDoc(d => arrangeItems(d, ids, Math.max(1, designStore.get().nudge)));
+  designStore.patch({ fit: 'page' });
+}
+
 export const reverseSelection = () => { const ids = selection(); if (ids.length) editDoc(d => reverseItems(d, ids)); };
 export const alignSelection = (mode: AlignMode, toPage = false) => { const ids = selection(); if (ids.length) editDoc(d => alignItems(d, ids, mode, toPage)); };
 export const distributeSelection = (axis: 'x' | 'y') => { const ids = selection(); if (ids.length >= 3) editDoc(d => distributeItems(d, ids, axis)); };
@@ -232,8 +278,9 @@ export const fitSelection = () => designStore.patch({ fit: hasSelection() ? 'sel
 export function exportSvg(): void {
   const { project } = projectStore.get(), doc = docOf(project), ids = selection();
   const only = ids.length ? ids.map(id => findTop(doc, id)?.item).filter((i): i is VItem => !!i) : undefined;
-  const name = `${cleanBaseName(project.name)}-design.svg`;
-  saveFile(name, documentToSVG(doc, only), 'image/svg+xml');
+  // The chosen objects alone are exported on a page cut to their size, so the file's width and height are theirs.
+  const name = `${cleanBaseName(project.name)}-${only ? 'selection' : 'design'}.svg`;
+  saveFile(name, documentToSVG(doc, only, !!only), 'image/svg+xml');
   toast(tr('toast.saved', { name }));
 }
 

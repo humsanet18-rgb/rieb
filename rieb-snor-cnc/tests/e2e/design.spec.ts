@@ -99,14 +99,15 @@ test('draws shapes, edits them by number and keyboard, groups, and undoes', asyn
   await page.keyboard.press('Control+g');
   await expect(page.getByTestId('design-selection')).toContainText('1 selected');
   await expect(page.getByTestId('design-prop-kind')).toContainText('Group');
-  await page.getByTestId('tb-object.ungroup').click();
+  // Group, combine and break apart left the default toolbar; their shortcuts and menu entries remain.
+  await page.keyboard.press('Control+u');
   await expect(page.getByTestId('design-selection')).toContainText('3 selected');
 
   // Combine joins outlines into one object; break apart splits them again.
-  await page.getByTestId('tb-path.combine').click();
+  await page.keyboard.press('Control+l');
   await expect(page.getByTestId('design-selection')).toContainText('1 selected');
   await expect(items(page)).toHaveCount(1);
-  await page.getByTestId('tb-path.breakApart').click();
+  await page.keyboard.press('Control+k');
   await expect(items(page)).toHaveCount(3);
 
   // Undo walks back through combine and break apart.
@@ -346,9 +347,10 @@ test('the canvas gets the room: compact dock, closable and resizable panel, focu
   await start(page);
   const canvasWidth = async () => (await page.getByTestId('design-canvas').boundingBox())!.width;
   const zoom = () => page.getByTestId('design-zoom').innerText();
-  // The dock is icons only while designing, and the job-step bar is hidden.
+  // The dock is icons only while designing; the six job steps stay in view so the next step is always visible.
   expect((await page.getByTestId('rail').boundingBox())!.width).toBeLessThan(70);
-  await expect(page.getByTestId('workflow')).toBeHidden();
+  await expect(page.getByTestId('workflow')).toBeVisible();
+  await expect(page.getByTestId('next-action')).toBeVisible();
 
   const w0 = await canvasWidth(), z0 = await zoom();
   await page.getByTestId('design-props-close').click();

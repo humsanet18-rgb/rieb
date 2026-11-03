@@ -6,6 +6,7 @@ import { listProjects, type ProjectSummary } from '../services/db';
 import { activeLayout, flushSave, projectStore } from '../stores/project-store';
 import { useStore } from '../stores/store';
 import { go, openModal, savePrefs, uiStore } from '../stores/ui-store';
+import { startTextTool } from '../features/design/text-tool';
 import { addSample } from './actions';
 import { useT, type Key } from './i18n';
 import { FLOW, useFlow } from './sections';
@@ -44,7 +45,7 @@ export function Home() {
         <h2 id="start-head" className="page-sub">{t('home.start')}</h2>
         <div className="action-grid">
           <Action icon="upload" title={t('home.importSvg')} sub={t('home.importSvg.sub')} onClick={() => openModal('import')} testId="home-import" primary />
-          <Action icon="text" title={t('home.typeText')} sub={t('home.typeText.sub')} onClick={() => openModal('text')} testId="home-text" />
+          <Action icon="text" title={t('home.typeText')} sub={t('home.typeText.sub')} onClick={() => { go('design'); startTextTool('text'); }} testId="home-text" />
           <Action icon="file" title={t('home.sample')} sub={t('home.sample.sub')} onClick={() => void addSample('block-letters.svg')} testId="home-sample" />
           <Action icon="open" title={t('home.open')} sub={t('home.open.sub')} onClick={() => go('projects')} testId="home-open" />
         </div>

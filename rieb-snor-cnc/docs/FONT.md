@@ -1,0 +1,70 @@
+# The Rieb CNC Khmer font
+
+The app ships one Khmer font of its own: **Rieb CNC Khmer**. It is the workshop's edited copy of Khmer OS NETH, renamed so it never clashes with a Khmer OS NETH that is installed on the computer.
+
+| File | Size | Used for |
+| --- | --- | --- |
+| `public/fonts/RiebCNC-Khmer-Regular.woff2` | 53,752 bytes | Screen text (loaded first) |
+| `public/fonts/RiebCNC-Khmer-Regular.ttf` | 212,136 bytes | Screen text in browsers without WOFF2, and the Text tool's exact outlines |
+
+## What was changed
+
+Only the `name` table.
+
+| ID | Record | New value |
+| --- | --- | --- |
+| 1, 16 | Family | Rieb CNC Khmer |
+| 2, 17 | Style | Regular |
+| 3 | Unique ID | Rieb CNC Khmer Regular:Version 1.000 |
+| 4 | Full name | Rieb CNC Khmer Regular |
+| 5 | Version | Version 1.000; Rieb CNC Khmer, renamed from Khmer OS NETH (December 6, 2025) |
+| 6 | PostScript name | RiebCNCKhmer-Regular |
+| 10 | Description | Records that this is the renamed, glyph-unchanged copy |
+| 13 | Licence | GNU Lesser General Public License, version 2.1 or later |
+| 19 | Sample text | រៀបអក្សរ CNC |
+
+The copyright record (ID 0, Danh Hong, 2007) and the trademark record (ID 7) are kept as they were.
+
+Nothing else changes. The script checks the following before it writes, and stops if any check fails:
+
+- These tables are byte-identical to the source: `glyf`, `loca`, `cmap`, `hmtx`, `hhea`, `maxp`, `OS/2`, `post`, `GSUB`, `GPOS`, `GDEF`, `cvt `, `fpgm`, `prep` and `gasp`.
+- Every glyph has the same points, contour ends and flags.
+- The WOFF2 matches the TTF in `GSUB`, `GPOS`, `GDEF`, `cmap` and `hmtx`.
+
+The font has 714 glyphs and covers all 114 code points of the Khmer block. Its Khmer shaping features (`abvf`, `abvs`, `blwf`, `blws`, `clig`, `pref`, `pres`, `pstf`, `psts`, `abvm`, `blwm`, `kern` and `mkmk`) are untouched, and a unit test checks they are still there.
+
+## Rebuilding
+
+```sh
+pip install fonttools brotli
+python scripts/rename-font.py                    # reads KhmerOSNETH-Regular.ttf in the project folder
+python scripts/rename-font.py path/to/source.ttf
+```
+
+The output is reproducible: the `head` timestamps are not recalculated, so running the script twice gives byte-identical files.
+
+| File | MD5 |
+| --- | --- |
+| RiebCNC-Khmer-Regular.ttf | `3d41359482097c96ceffc06910f9e337` |
+| RiebCNC-Khmer-Regular.woff2 | `e451d239c6d8fab34d547e135059d6a9` |
+
+On this computer the original edited font is at `C:\Users\Le221\AppData\Local\Microsoft\Windows\Fonts\KhmerOSNETH-Regular.ttf`. A copy is in the project folder as `KhmerOSNETH-Regular.ttf`.
+
+## How the app uses it
+
+- **Screen text.** An `@font-face` rule in `src/styles/app.css` loads the WOFF2 first and falls back to the TTF. It uses `font-display: swap`, and `index.html` preloads the WOFF2.
+  - The rule is limited to Khmer code points with `unicode-range`, so Latin letters and numbers keep the system font.
+  - It is first in `--sans`, the app's text font, and in the Khmer input boxes.
+- **Text tool.** This is the default font, with ក as the reference letter at 120 mm.
+  - HarfBuzz (harfbuzzjs, already a dependency) reads the TTF, shapes the text the way the font's own Khmer rules say, and returns the real glyph outlines.
+  - No pixel tracing is involved. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for fonts that are still traced.
+- **Offline.** The service worker pre-caches both font files and `harfbuzz.wasm` along with the app.
+- **Content Security Policy.** It allows `'wasm-unsafe-eval'` so HarfBuzz's WebAssembly can run. It does not allow `'unsafe-eval'` for JavaScript.
+
+## Licence
+
+Khmer OS NETH is Copyright 2007 Danh Hong and is released under the GNU LGPL, version 2.1 or later. Rieb CNC Khmer is a modified copy of it and is under the same licence.
+
+- The font files are published as they are, so their source is the files themselves.
+- `public/fonts/LICENSE.txt` gives the attribution and the licence terms.
+- Anyone who receives the app may extract, change and share the font under the LGPL.

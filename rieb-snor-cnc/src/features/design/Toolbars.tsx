@@ -5,13 +5,16 @@ import { uiStore } from '../../stores/ui-store';
 import { command, isEnabled } from './commands';
 import { designStore, type DesignState, type DesignTool } from './design-store';
 import { useCommandStates, visibleItems } from './MenuBar';
+import { startTextTool, type TextField } from './text-tool';
 
 export interface ToolDef { id: DesignTool; icon: IconName; label: Key; keys: string; advanced?: boolean }
 
-/** The toolbox, by category. Only tools that work are listed; node editing and boolean shaping come in later phases. */
+/** Canvas tools: each changes what a press on the canvas does. */
 export const TOOL_GROUPS: { id: string; label: Key; tools: ToolDef[] }[] = [
   { id: 'select', label: 'design.tools.select', tools: [
     { id: 'pick', icon: 'pointer', label: 'design.tool.pick', keys: 'V' },
+    { id: 'move', icon: 'move', label: 'design.tool.move', keys: 'M' },
+    { id: 'text', icon: 'text', label: 'tt.tool', keys: 'F8' },
     { id: 'pan', icon: 'hand', label: 'design.tool.pan', keys: 'H' },
     { id: 'zoom', icon: 'zoom', label: 'design.tool.zoom', keys: 'Z' }
   ] },
@@ -32,6 +35,7 @@ export const TOOL_GROUPS: { id: string; label: Key; tools: ToolDef[] }[] = [
 export const TOOL_DEFS = TOOL_GROUPS.flatMap(g => g.tools);
 
 export function setTool(tool: DesignTool): void {
+  if (tool === 'text') { startTextTool('text'); return; }
   designStore.patch({ tool, menu: null });
 }
 
@@ -62,33 +66,81 @@ export function MainToolbar() {
   );
 }
 
-/** The drawing tools down the left side, grouped by what they make. */
+/**
+ * One button of the toolbox: a canvas tool, a command, or a field of the Text tool's panel.
+ * Typography buttons open the Text tool with that setting focused, so each one goes straight to what it names.
+ */
+type BoxEntry =
+  | { kind: 'tool'; id: DesignTool }
+  | { kind: 'cmd'; id: string }
+  | { kind: 'field'; field: TextField; icon: IconName; label: Key };
+
+const tool = (id: DesignTool): BoxEntry => ({ kind: 'tool', id });
+const cmd = (id: string): BoxEntry => ({ kind: 'cmd', id });
+
+export const TOOLBOX: { id: string; label: Key; entries: BoxEntry[] }[] = [
+  { id: 'design', label: 'tb.cat.design', entries: [tool('pick'), tool('move'), tool('text'), cmd('file.importSvg'), tool('zoom'), tool('pan')] },
+  { id: 'type', label: 'tb.cat.type', entries: [
+    { kind: 'field', field: 'font', icon: 'font', label: 'tt.font' },
+    { kind: 'field', field: 'height', icon: 'ruler', label: 'tt.size' },
+    { kind: 'field', field: 'glyph', icon: 'glyph', label: 'tt.refGlyph' },
+    { kind: 'field', field: 'align', icon: 'alignCenter', label: 'tt.align' },
+    { kind: 'field', field: 'spacing', icon: 'lineSpacing', label: 'tt.lineGap' },
+    cmd('text.convert')
+  ] },
+  { id: 'vector', label: 'tb.cat.vector', entries: [cmd('vector.selectCurves'), cmd('vector.join'), cmd('vector.separate'), cmd('vector.clean'), cmd('edit.duplicate'), cmd('edit.delete')] },
+  { id: 'layout', label: 'tb.cat.layout', entries: [cmd('layout.arrange'), cmd('layout.align'), cmd('arrange.distributeH'), cmd('layout.rows'), cmd('layout.nesting')] },
+  { id: 'draw', label: 'tb.cat.draw', entries: ['rect', 'ellipse', 'polygon', 'star', 'spiral', 'grid', 'line', 'polyline', 'freehand'].map(x => tool(x as DesignTool)) }
+];
+
+const CMD_IDS = TOOLBOX.flatMap(g => g.entries).filter((e): e is { kind: 'cmd'; id: string } => e.kind === 'cmd').map(e => e.id);
+
+/** The toolbox down the left side: design, typography, vector and layout tools, then the drawing shapes. */
 export function Toolbox() {
   const { t } = useT();
-  const tool = useStore(designStore, s => s.tool);
+  const current = useStore(designStore, s => s.tool);
+  const panel = useStore(designStore, s => s.panel);
   const advanced = useStore(designStore, s => s.mode === 'advanced');
-  useCommandStates(['text.khmer']);
+  useCommandStates(CMD_IDS);
+  const button = (e: BoxEntry, k: number) => {
+    if (e.kind === 'tool') {
+      const def = TOOL_DEFS.find(x => x.id === e.id)!;
+      if (def.advanced && !advanced) return null;
+      const label = t(def.label), on = current === e.id;
+      return (
+        <button key={k} type="button" className={'tool-btn' + (on ? ' on' : '')} aria-pressed={on} title={`${label} (${def.keys})`} aria-label={label}
+          onClick={() => setTool(e.id)} data-testid={`tool-${e.id}`}>
+          <Icon name={def.icon} />
+        </button>
+      );
+    }
+    if (e.kind === 'field') {
+      const label = t(e.label);
+      return (
+        <button key={k} type="button" className="tool-btn" title={`${label} — ${t('tt.tool')}`} aria-label={label}
+          onClick={() => startTextTool(e.field)} data-testid={`tool-field-${e.field}`}>
+          <Icon name={e.icon} />
+        </button>
+      );
+    }
+    const c = command(e.id);
+    if (!c || (c.advanced && !advanced)) return null;
+    const label = t(c.label), on = c.id === 'layout.nesting' && panel === 'nesting';
+    return (
+      <button key={k} type="button" className={'tool-btn' + (on ? ' on' : '')} disabled={!isEnabled(c)} title={c.keys ? `${label} (${c.keys})` : label} aria-label={label}
+        aria-pressed={c.id === 'layout.nesting' ? on : undefined} onClick={c.run} data-testid={`tool-cmd-${c.id}`}>
+        <Icon name={c.icon ?? 'more'} />
+      </button>
+    );
+  };
   return (
     <div className="toolbox" role="toolbar" aria-orientation="vertical" aria-label={t('design.toolbox')} data-testid="design-toolbox">
-      {TOOL_GROUPS.map(g => (
-        <div key={g.id} className="toolbox-group" role="group" aria-label={t(g.label)}>
-          {g.tools.filter(x => advanced || !x.advanced).map(x => {
-            const label = t(x.label);
-            return (
-              <button key={x.id} type="button" className={'tool-btn' + (tool === x.id ? ' on' : '')} aria-pressed={tool === x.id}
-                title={`${label} (${x.keys})`} aria-label={label} onClick={() => setTool(x.id)} data-testid={`tool-${x.id}`}>
-                <Icon name={x.icon} />
-              </button>
-            );
-          })}
+      {TOOLBOX.map(g => (
+        <div key={g.id} className="toolbox-group" role="group" aria-label={t(g.label)} data-testid={`toolbox-${g.id}`}>
+          <span className="toolbox-label" aria-hidden="true">{t(g.label)}</span>
+          <div className="toolbox-grid">{g.entries.map(button)}</div>
         </div>
       ))}
-      <div className="toolbox-group" role="group" aria-label={t('design.tools.text')}>
-        <button type="button" className="tool-btn" title={`${t('design.cmd.khmerText')} — ${t('dock.opensWindow')} (F8)`} aria-label={t('design.cmd.khmerText')}
-          aria-haspopup="dialog" onClick={() => command('text.khmer')!.run()} data-testid="tool-text">
-          <Icon name="text" />
-        </button>
-      </div>
     </div>
   );
 }
@@ -101,7 +153,7 @@ const OPTIONS: Partial<Record<DesignTool, Option[]>> = {
   grid: [{ key: 'cols', label: 'design.opt.cols', min: 1, max: 50, step: 1 }, { key: 'rows', label: 'design.opt.rows', min: 1, max: 50, step: 1 }]
 };
 const HINTS: Partial<Record<DesignTool, Key>> = {
-  pick: 'design.hint.pick', pan: 'design.hint.pan', zoom: 'design.hint.zoom', rect: 'design.hint.shape', ellipse: 'design.hint.shape', polygon: 'design.hint.shape',
+  pick: 'design.hint.pick', move: 'design.hint.move', text: 'tt.hint', pan: 'design.hint.pan', zoom: 'design.hint.zoom', rect: 'design.hint.shape', ellipse: 'design.hint.shape', polygon: 'design.hint.shape',
   star: 'design.hint.shape', spiral: 'design.hint.shape', grid: 'design.hint.shape', line: 'design.hint.line', polyline: 'design.hint.polyline', freehand: 'design.hint.freehand'
 };
 

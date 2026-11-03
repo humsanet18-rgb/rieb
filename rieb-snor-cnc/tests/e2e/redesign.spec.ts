@@ -31,7 +31,8 @@ async function generate(page: Page) {
 test('Khmer text becomes cut-ready outlines at the chosen reference height', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
-  await page.getByTestId('home-text').click();
+  // Home's text action now opens the Text tool; the step-by-step window is still on the dock.
+  await goTo(page, 'text');
   await expect(page.getByTestId('text-modal')).toBeVisible();
   await expect(page.getByTestId('text-step-1')).toHaveAttribute('data-state', 'current');
   await expect(page.getByTestId('text-step-4')).toHaveAttribute('data-state', 'waiting');

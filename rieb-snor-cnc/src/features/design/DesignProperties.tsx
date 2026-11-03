@@ -14,6 +14,9 @@ import {
 } from './actions';
 import { command } from './commands';
 import { designStore, PROPS_W, saveDesignPrefs, type PropsTab } from './design-store';
+import { uiStore } from '../../stores/ui-store';
+import { editTextItem } from './text-tool';
+import { AlignSection, CurvesSection, NestingPanel, OutputSection, TextToolPanel } from './ToolPanels';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -57,6 +60,7 @@ function ObjectTab() {
   const { t } = useT();
   const doc = useStore(projectStore, s => docOf(s.project));
   const raw = useStore(designStore, s => s.selected);
+  const jump = useStore(designStore, s => s.jump);
   const [ratio, setRatio] = useState(true);
   const [angle, setAngle] = useState(15);
   const ids = editable(doc, raw), items = ids.map(id => findTop(doc, id)?.item).filter((i): i is VItem => !!i);
@@ -98,9 +102,12 @@ function ObjectTab() {
       </div>
       <SkewFields />
       {st.open > 0 && <p className="notice warn" data-testid="design-open-note"><Icon name="warn" size={16} />{t('design.props.openNote', { n: st.open })}</p>}
-      <div className="btn-row">
-        <Run id="cnc.send" testId="design-prop-send" />
-      </div>
+      {one?.type === 'path' && one.text && (
+        <button type="button" className="btn block" onClick={() => editTextItem(one.id)} data-testid="design-prop-edit-text"><Icon name="text" size={16} />{t('tt.editText')}</button>
+      )}
+      <CurvesSection flash={jump?.section === 'curves' ? jump.n : undefined} />
+      <AlignSection flash={jump?.section === 'align' ? jump.n : undefined} />
+      <OutputSection />
     </div>
   );
 }
@@ -263,6 +270,11 @@ export function DesignProperties() {
   const { t } = useT();
   const tab = useStore(designStore, s => s.propsTab);
   const open = useStore(designStore, s => s.props);
+  const tool = useStore(designStore, s => s.tool);
+  const panel = useStore(designStore, s => s.panel);
+  // A modal shows the same nesting fields; only one copy is on screen at a time.
+  const modal = useStore(uiStore, s => !!s.dialog);
+  const context = tool === 'text' ? 'text' : panel === 'nesting' && !modal ? 'nesting' : null;
   if (!open) {
     return (
       <aside className="design-props collapsed" aria-label={t('design.cmd.properties')} data-testid="design-props-strip">
@@ -278,15 +290,26 @@ export function DesignProperties() {
   return (
     <aside className="design-props" aria-label={t('design.cmd.properties')} data-testid="design-props">
       <ResizeHandle />
+      {context ? (
+        <div className="design-props-head context">
+          <h2 className="props-title"><Icon name={context === 'text' ? 'text' : 'nest'} size={18} />{t(context === 'text' ? 'tt.tool' : 'design.cmd.nestPanel')}</h2>
+          <button type="button" className="icon-btn" title={t('design.props.collapse')} aria-label={t('design.props.collapse')} onClick={() => setOpen(false)} data-testid="design-props-close">
+            <Icon name="panelRight" size={18} />
+          </button>
+        </div>
+      ) : (
       <div className="design-props-head">
         <ModalTabs tabs={TABS.map(x => ({ id: x.id, icon: x.icon, label: t(x.label) }))} active={tab} onChange={propsTab => designStore.patch({ propsTab })} label={t('design.cmd.properties')} />
         <button type="button" className="icon-btn" title={t('design.props.collapse')} aria-label={t('design.props.collapse')} onClick={() => setOpen(false)} data-testid="design-props-close">
           <Icon name="panelRight" size={18} />
         </button>
       </div>
+      )}
+      {context === 'text' ? <div className="design-props-panel"><TextToolPanel /></div>
+        : context === 'nesting' ? <div className="design-props-panel"><NestingPanel /></div> :
       <div role="tabpanel" aria-label={t(TABS.find(x => x.id === tab)!.label)} className="design-props-panel">
         {tab === 'object' ? <ObjectTab /> : tab === 'style' ? <StyleTab /> : tab === 'layers' ? <LayersTab /> : <PageTab />}
-      </div>
+      </div>}
     </aside>
   );
 }

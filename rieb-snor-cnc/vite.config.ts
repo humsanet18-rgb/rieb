@@ -6,7 +6,8 @@ import react from '@vitejs/plugin-react';
 
 // The dev server needs inline scripts for hot reload, so the policy goes into the production page only.
 const CSP = [
-  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+  // 'wasm-unsafe-eval' lets HarfBuzz (WebAssembly) compile; it does not allow eval of JavaScript.
+  "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
   "font-src 'self'", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'",
   "object-src 'none'", "base-uri 'none'", "form-action 'none'"
 ].join('; ');
@@ -16,7 +17,8 @@ const contentSecurityPolicy = (): Plugin => ({
   transformIndexHtml: html => html.replace('<!--CSP-->', `<meta http-equiv="Content-Security-Policy" content="${CSP}">`)
 });
 
-const PUBLIC_FILES = ['./', 'manifest.webmanifest', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'samples/block-letters.svg', 'samples/mixed-shapes.svg', 'samples/file-with-problems.svg'];
+const PUBLIC_FILES = ['./', 'manifest.webmanifest', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'samples/block-letters.svg', 'samples/mixed-shapes.svg', 'samples/file-with-problems.svg',
+  'fonts/RiebCNC-Khmer-Regular.woff2', 'fonts/RiebCNC-Khmer-Regular.ttf'];
 
 /** The first visit runs before the worker controls the page, so every file is listed for install time. */
 const serviceWorker = (): Plugin => ({
@@ -36,6 +38,8 @@ export default defineConfig({
   base: './',
   plugins: [react(), contentSecurityPolicy(), serviceWorker()],
   worker: { format: 'es' },
+  // HarfBuzz finds its .wasm next to its own module; pre-bundling would move the module away from it.
+  optimizeDeps: { exclude: ['harfbuzzjs'] },
   build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 900 },
   test: {
     environment: 'jsdom',

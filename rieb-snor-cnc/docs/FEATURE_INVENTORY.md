@@ -20,6 +20,25 @@ Status words: **Working** means an automated test exercises it. **Partly tested*
 | Khmer and English, light and dark | Top bar | Working |
 | Offline use | All | Working in Chromium. Partly tested elsewhere |
 
+## Design workspace: text, curves and layout (added 2026-11-03)
+
+| Feature | Where | Status |
+| --- | --- | --- |
+| Built-in **Rieb CNC Khmer** font: UI font for Khmer characters and the Text tool default | All | Working. Unit test reads the names, licence and shaping tables; e2e checks `document.fonts` |
+| Text tool: type, font, reference letter and height, alignment, line spacing, live preview at real size | Design, toolbox **T** (F8), Home | Working |
+| Exact glyph outlines with full Khmer shaping (HarfBuzz) for the built-in font and .ttf/.otf uploads | Text tool | Working. Reference height exact to 0.01 mm in tests |
+| Tracing fallback for system and .woff fonts, labelled as approximate | Text tool | Working. Measured within 0.5 mm of the true outline at 40 mm |
+| Convert to curves (Ctrl+Q), one undo step; Edit text again | Text tool, Object panel | Working |
+| Letter spacing, join overlapping parts (Advanced) | Text tool | Working |
+| Names missing letters instead of dropping them | Text tool | Working |
+| Join curves (Ctrl+J), Separate pieces (Ctrl+Shift+K), Clean curves, Select all curves | Toolbox, Path menu, Object panel | Working |
+| Arrange in rows, Align and distribute section | Toolbox, Arrange menu, Object panel | Working |
+| Export the selection as SVG at its real size | Object panel | Working. e2e compares the file's mm size with the preview |
+| Nesting panel in Design: sheet, gap, arrangement, clamps, Send & nest | Toolbox, CNC menu | Working |
+| Toolbox grouped as Design, Typography, Vector, Layout, Draw | Design | Working |
+| Six job steps (Create, Convert, Arrange, Nest, Validate, Export) and a Next action button | Top bar | Working |
+| The six-step text window | Dock, Text menu, Text tool → Advanced | Kept, and also uses exact outlines now |
+
 ## Shop (added by this work)
 
 | Feature | Screen | Status |

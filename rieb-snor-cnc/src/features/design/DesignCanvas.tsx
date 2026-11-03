@@ -7,9 +7,11 @@ import type { ShapeKind, Subpath, VectorDocument, VItem } from '../../engines/ve
 import { projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
 import type { BBox, Matrix, Point } from '../../types/geometry';
+import { textStore } from '../text/text-store';
 import { addItem, docOf, transformSelection, zoomBy } from './actions';
 import { designStore, type DesignTool } from './design-store';
 import { MenuList } from './MenuBar';
+import { editTextItem, placeText, textTool } from './text-tool';
 
 const RULER = 22;
 const HANDLE = 8;
@@ -87,13 +89,36 @@ function Ruler({ axis, from, zoom, length, cursor }: { axis: 'x' | 'y'; from: nu
   );
 }
 
+/** The Text tool's live result: the font's shaped outlines where they will land, with their size in mm. */
+function TextPreview({ zoom }: { zoom: number }) {
+  const { t } = useT();
+  const at = useStore(textTool, s => s.at), preview = useStore(textTool, s => s.preview), status = useStore(textTool, s => s.status);
+  const ref = useStore(textStore, s => `${s.refGlyph.trim() || 'ក'} = ${s.refHeight} mm`);
+  const d = useMemo(() => preview?.result.glyphs.map(g => pathData(g.subpaths)).join('') ?? '', [preview]);
+  const k = 1 / zoom, r = preview?.result;
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`} data-testid="text-preview" data-status={status}>
+      {r ? <>
+        <path className="v-text-preview" d={d} fillRule="nonzero" strokeWidth={k} data-testid="text-preview-path" />
+        <rect className="v-text-box" x={0} y={0} width={r.width} height={r.height} strokeWidth={k} strokeDasharray={`${4 * k} ${3 * k}`} />
+        <text className="v-dim" x={r.width / 2} y={-6 * k} fontSize={12 * k} textAnchor="middle" data-testid="text-preview-w">{r.width.toFixed(1)} mm</text>
+        <text className="v-dim" x={r.width + 6 * k} y={r.height / 2} fontSize={12 * k} data-testid="text-preview-h">{r.height.toFixed(1)} mm</text>
+        <text className="v-dim muted" x={0} y={r.height + 16 * k} fontSize={11 * k}>{ref}</text>
+      </> : <>
+        <path className="v-text-mark" d={`M${-8 * k} 0H${8 * k}M0 ${-8 * k}V${8 * k}`} strokeWidth={1.5 * k} />
+        <text className="v-dim muted" x={10 * k} y={-6 * k} fontSize={12 * k}>{t(status === 'traced' ? 'tt.stage.traced' : status === 'loading' ? 'tt.stage.loading' : 'tt.stage.empty')}</text>
+      </>}
+    </g>
+  );
+}
+
 /** One object, drawn once per version of it. */
 const ItemView = memo(function ItemView({ item, zoom }: { item: VItem; zoom: number }) {
   if (item.hidden) return null;
   if (item.type === 'group') return <g data-id={item.id}>{item.children.map(c => <ItemView key={c.id} item={c} zoom={zoom} />)}</g>;
   const s = item.style, subs = placed(item), open = subs.every(x => !x.closed);
   const width = s.stroke ? Math.max(s.strokeWidth, 1 / zoom) : 0;
-  return <path className="v-item" data-id={item.id} d={pathData(subs)} fill={open ? 'none' : s.fill ?? 'none'} fillRule="evenodd" stroke={s.stroke ?? (open ? '#1d3f7a' : 'none')} strokeWidth={width || 1 / zoom} />;
+  return <path className="v-item" data-id={item.id} d={pathData(subs)} fill={open ? 'none' : s.fill ?? 'none'} fillRule={item.fillRule ?? 'evenodd'} stroke={s.stroke ?? (open ? '#1d3f7a' : 'none')} strokeWidth={width || 1 / zoom} />;
 });
 
 export function DesignCanvas() {
@@ -104,6 +129,7 @@ export function DesignCanvas() {
   const zoom = useStore(designStore, s => s.zoom), pan = useStore(designStore, s => s.pan), fit = useStore(designStore, s => s.fit);
   const showGrid = useStore(designStore, s => s.grid), rulers = useStore(designStore, s => s.rulers), gridMm = useStore(designStore, s => s.gridMm);
   const cursor = useStore(designStore, s => s.cursor);
+  const editingText = useStore(textTool, s => (tool === 'text' ? s.editing : null));
   const wrap = useRef<HTMLDivElement>(null);
   // Zero until measured, so fitting waits for the real size.
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -198,6 +224,21 @@ export function DesignCanvas() {
       return;
     }
     if (tool === 'freehand') { setDrag({ kind: 'freehand', pts: [p] }); return; }
+    if (tool === 'text') {
+      // Clicking text curves opens them for editing; anywhere else is where new text goes.
+      const id = hit(doc, p, tol), found = id ? doc.layers.flatMap(l => l.items).find(i => i.id === id) : null;
+      if (found?.type === 'path' && found.text) editTextItem(found.id); else placeText(snap(p));
+      return;
+    }
+    if (tool === 'move') {
+      // Move: a press anywhere drags the selection; a press on an object first selects it.
+      const id = hit(doc, p, tol), sel = designStore.get().selected;
+      const next = id && !sel.includes(id) ? (e.shiftKey ? [...sel, id] : [id]) : sel;
+      if (next !== sel) designStore.patch({ selected: next });
+      const box = selectionBBox(doc, editable(doc, next));
+      if (box) setDrag({ kind: 'move', start: p, moved: false, box });
+      return;
+    }
     if (tool !== 'pick') { setDrag({ kind: 'shape', tool, start: snap(p) }); return; }
 
     const target = (e.target as Element).closest<SVGElement>('[data-handle]');
@@ -334,7 +375,7 @@ export function DesignCanvas() {
               height={Math.max(0, Math.min(doc.page.h, view.y1) - Math.max(0, view.y0))} fill="url(#dgrid)" />}
             {doc.layers.filter(l => l.visible).map(layer => (
               <g key={layer.id} data-layer={layer.id} className={layer.locked ? 'locked' : ''}>
-                {layer.items.map(item => (sel.has(item.id) && live.m
+                {layer.items.filter(item => item.id !== editingText).map(item => (sel.has(item.id) && live.m
                   ? <g key={item.id} transform={`matrix(${live.m.join(' ')})`}><ItemView item={item} zoom={zoom} /></g>
                   : <ItemView key={item.id} item={item} zoom={zoom} />))}
               </g>
@@ -345,6 +386,7 @@ export function DesignCanvas() {
               const d = worldPaths(item).map(w => pathData(placed(w.item))).join('');
               return <path key={id} className="v-selected" d={d} transform={live.m ? `matrix(${live.m.join(' ')})` : undefined} strokeWidth={1.5 / zoom} />;
             })}
+            {tool === 'text' && <TextPreview zoom={zoom} />}
             {live.shape && <path className="v-draft" d={pathData(live.shape)} strokeWidth={1.5 / zoom} data-testid="design-draft" />}
             {poly && <circle className="v-start" cx={poly[0][0]} cy={poly[0][1]} r={tol} strokeWidth={1.5 / zoom} />}
           </g>

@@ -7,6 +7,7 @@ import {
   acceptOutlines, addFontFile, addToProject, confirmPreview, convertText, downloadTextSvg, editText, inputKey, MAX_CHARS, MAX_HEIGHT, measureRatio,
   MIN_HEIGHT, restartText, scanFonts, textProblems, textStore
 } from './text-store';
+import { canOutline } from './outline-fonts';
 
 type StepState = 'done' | 'current' | 'waiting';
 
@@ -50,6 +51,10 @@ export function TextPanel() {
   const needs = (i: number) => t(`text.step.${i}` as Key);
   const font = s.fonts.find(f => f.id === s.fontId);
   const res = s.result?.render.pxPerMm ? (1 / s.result.render.pxPerMm).toFixed(2) : '0.25';
+  // Fonts read from their file give exact outlines (pxPerMm 0); others are traced.
+  const exact = !!font && canOutline(font);
+  const convertedText = (r: NonNullable<typeof s.result>) => r.render.pxPerMm ? t('text.converted', { n: r.render.rings.length, res }) : t('text.convertedExact', { n: r.render.rings.length });
+  const errorText = (e: string) => (e === 'missing' ? t('text.err.missing', { chars: s.errorDetail }) : t(`text.err.${e}` as Key));
   const summary = s.result?.key === key ? s.result.summary : null;
   const blocking = summary?.checks.some(c => c.severity === 'error');
   const hasKhmer = /[ក-៿᧠-᧿]/.test(s.text);
@@ -119,8 +124,8 @@ export function TextPanel() {
           <button type="button" className="btn primary block" onClick={confirmPreview} disabled={!ok2} data-testid="text-preview-ok"><Icon name="check" size={16} />{t('text.preview.ok')}</button>
         </Step>
 
-        <Step n={4} state={stateOf(3)} open={open === 3} onToggle={() => toggle(3)} needs={needs(3)} summary={s.result ? t('text.converted', { n: s.result.render.rings.length, res }) : undefined}>
-          <p className="hint">{t('text.convert.hint', { res })}</p>
+        <Step n={4} state={stateOf(3)} open={open === 3} onToggle={() => toggle(3)} needs={needs(3)} summary={s.result ? convertedText(s.result) : undefined}>
+          <p className="hint">{exact ? t('tt.method.exact') : t('text.convert.hint', { res })}</p>
           {s.busy ? (
             <div className="running" role="status">
               <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.busy.done / Math.max(1, s.busy.total) * 100)}>
@@ -131,9 +136,9 @@ export function TextPanel() {
           ) : (
             <button type="button" className="btn primary block" onClick={() => void convertText()} disabled={!ok3} data-testid="text-convert"><Icon name="path" size={16} />{t('text.convert')}</button>
           )}
-          {s.error && !s.error.startsWith('font') && s.error !== 'ref-blank' && <p className="notice bad" role="alert" data-testid="text-error">{t(`text.err.${s.error}` as Key)}</p>}
-          {ok4 && s.result && <p className="notice ok" data-testid="text-converted">{t('text.converted', { n: s.result.render.rings.length, res })}</p>}
-          {ok4 && s.result && s.result.render.pxPerMm < 4 && <p className="notice warn">{t('text.reduced', { res })}</p>}
+          {s.error && !s.error.startsWith('font') && s.error !== 'ref-blank' && <p className="notice bad" role="alert" data-testid="text-error">{errorText(s.error)}</p>}
+          {ok4 && s.result && <p className="notice ok" data-testid="text-converted">{convertedText(s.result)}</p>}
+          {ok4 && s.result && s.result.render.pxPerMm > 0 && s.result.render.pxPerMm < 4 && <p className="notice warn">{t('text.reduced', { res })}</p>}
         </Step>
 
         <Step n={5} state={stateOf(4)} open={open === 4} onToggle={() => toggle(4)} needs={needs(4)}>

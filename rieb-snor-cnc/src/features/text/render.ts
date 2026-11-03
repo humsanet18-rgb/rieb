@@ -2,10 +2,17 @@ import { inkBounds, outlines } from '../../engines/text-engine/trace';
 import type { Polygon } from '../../types/geometry';
 import { scaleOutlines } from './geometry';
 
-export interface FontChoice { id: string; family: string; weight: number; label: string; source: 'bundled' | 'system' | 'file' }
+export interface FontChoice {
+  id: string; family: string; weight: number; label: string; source: 'bundled' | 'system' | 'file';
+  /** A TrueType or OpenType file the outline engine can read. Fonts without one are traced from the browser's rendering. */
+  file?: string;
+}
+
+export const DEFAULT_FONT_ID = 'rieb-cnc-khmer';
 
 /** Shipped with the app, so they work offline on every device. */
 export const BUNDLED_FONTS: FontChoice[] = [
+  { id: DEFAULT_FONT_ID, family: 'Rieb CNC Khmer', weight: 400, label: 'Rieb CNC Khmer', source: 'bundled', file: 'fonts/RiebCNC-Khmer-Regular.ttf' },
   { id: 'battambang-400', family: 'Battambang', weight: 400, label: 'Battambang', source: 'bundled' },
   { id: 'battambang-700', family: 'Battambang', weight: 700, label: 'Battambang Bold', source: 'bundled' },
   { id: 'moul-400', family: 'Moul', weight: 400, label: 'Moul', source: 'bundled' }
@@ -39,20 +46,28 @@ export function findSystemFonts(): FontChoice[] {
 }
 
 let uploads = 0;
+/** Uploaded TrueType and OpenType files, by font id, for the outline engine. Kept for this session only. */
+export const uploadedBytes = new Map<string, ArrayBuffer>();
+
 /** Loads a font file for this session only; it is never uploaded anywhere. */
 export async function loadFontFile(file: File): Promise<FontChoice> {
   if (!/\.(ttf|otf|woff2?)$/i.test(file.name)) throw new TextRenderError('font-type');
   if (file.size > 30e6) throw new TextRenderError('font-size');
   const family = `RiebSnor Upload ${++uploads}`;
-  const face = new FontFace(family, await file.arrayBuffer());
+  const bytes = await file.arrayBuffer();
+  const face = new FontFace(family, bytes);
   try { await face.load(); } catch { throw new TextRenderError('font-bad'); }
   document.fonts.add(face);
-  return { id: `file-${uploads}`, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file' };
+  const id = `file-${uploads}`;
+  // WOFF and WOFF2 are compressed; only plain TrueType and OpenType can be read for outlines.
+  if (/\.(ttf|otf)$/i.test(file.name)) uploadedBytes.set(id, bytes);
+  return { id, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file' };
 }
 
-export type TextRenderCode = 'font-type' | 'font-size' | 'font-bad' | 'no-canvas' | 'ref-blank' | 'blank';
+export type TextRenderCode = 'font-type' | 'font-size' | 'font-bad' | 'no-canvas' | 'ref-blank' | 'blank' | 'missing';
 export class TextRenderError extends Error {
-  constructor(readonly code: TextRenderCode) { super(code); }
+  /** For 'missing': the characters the font has no glyph for. */
+  constructor(readonly code: TextRenderCode, readonly detail = '') { super(code); }
 }
 
 function canvas(w: number, h: number): CanvasRenderingContext2D {
@@ -104,6 +119,8 @@ export interface TextRenderResult {
   /** The reference glyph's ink height at the final scale, as a check on the scale. */
   refMeasured: number;
   lines: number;
+  /** `outline`: the font's own curves (HarfBuzz). `trace`: traced from the browser's rendering. */
+  method: 'outline' | 'trace';
 }
 
 const WANTED_PX_PER_MM = 4, MIN_PX_PER_MM = 1.5, MAX_SIDE = 16000, MAX_AREA = 14e6, SIMPLIFY_MM = 0.05;
@@ -168,5 +185,5 @@ export async function renderText(input: TextRenderInput, onProgress?: (done: num
   // Re-measure the reference glyph at (up to) the size the text was drawn, as an independent check on the scale.
   const checkPx = Math.min(fontPx, MAX_SIDE / 3);
   const refMeasured = glyphInk(font, input.refGlyph, checkPx) * (fontPx / checkPx) / pxPerMm;
-  return { rings, pxPerMm, refMeasured, lines: lines.filter(l => l.trim()).length };
+  return { rings, pxPerMm, refMeasured, lines: lines.filter(l => l.trim()).length, method: 'trace' };
 }

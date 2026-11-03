@@ -1,7 +1,7 @@
 import type { VItem } from '../../engines/vector-engine/types';
 import { Store } from '../../stores/store';
 
-export type DesignTool = 'pick' | 'pan' | 'zoom' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand';
+export type DesignTool = 'pick' | 'move' | 'text' | 'pan' | 'zoom' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand';
 export type PropsTab = 'object' | 'style' | 'layers' | 'page';
 
 export interface DesignState {
@@ -38,17 +38,28 @@ export interface DesignState {
   /** Canvas only: the dock, toolbar and properties step aside. */
   focus: boolean;
   propsTab: PropsTab;
+  /** What the properties panel shows when no tool or selection decides it: the Nesting settings, or the usual tabs. */
+  panel: 'nesting' | null;
+  /** A section of the Object panel to scroll to and highlight, e.g. from the toolbox's Align button. */
+  jump: { section: 'align' | 'curves'; n: number } | null;
   menu: string | null;
   /** Copied objects; kept in memory only. */
   clipboard: VItem[];
   pasteCount: number;
 }
 
+/** The top toolbar of the tool-based workspace: file, history, the text-to-curves job, arranging, output, and help. */
 export const DEFAULT_TOOLBAR = [
+  'file.new', 'file.open', 'file.save', '|', 'edit.undo', 'edit.redo', '|', 'file.importSvg', 'tool.text', 'text.convert', '|',
+  'vector.join', 'vector.separate', 'vector.clean', '|', 'layout.arrange', 'arrange.alignCenter', 'arrange.distributeH', '|',
+  'view.fitPage', 'view.focus', '|', 'cnc.send', 'file.exportSvg', 'cnc.export', '|', 'file.preferences', 'help.guide'
+];
+/** The default before the tool-based workspace; a toolbar still equal to it is upgraded, a customized one is kept. */
+const OLD_TOOLBAR = [
   'file.new', 'file.open', 'file.save', '|', 'edit.undo', 'edit.redo', '|', 'file.importSvg', 'file.exportSvg', '|',
   'object.group', 'object.ungroup', 'path.combine', 'path.breakApart', '|', 'arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight',
   'arrange.distributeH', '|', 'view.fitPage', 'view.focus', 'view.snap', 'window.layers', '|', 'cnc.send', 'cnc.nesting', 'cnc.toolpath', 'cnc.export'
-];
+].join();
 
 const KEY = 'rieb-snor.design';
 type Saved = Pick<DesignState, 'mode' | 'grid' | 'rulers' | 'snap' | 'gridMm' | 'nudge' | 'toolbar' | 'toolbox' | 'props' | 'propsW'>;
@@ -67,8 +78,8 @@ export const designStore = new Store<DesignState>({
   grid: saved.grid !== false, rulers: saved.rulers !== false, snap: saved.snap === true,
   gridMm: n(saved.gridMm, 1, 100, 10), nudge: n(saved.nudge, 0, 1000, 10),
   sides: 6, points: 5, inner: 0.45, turns: 3, cols: 4, rows: 3,
-  toolbar: Array.isArray(saved.toolbar) ? saved.toolbar.filter((x): x is string => typeof x === 'string').slice(0, 60) : DEFAULT_TOOLBAR,
-  toolbox: saved.toolbox !== false, props: !phone && saved.props !== false, propsW: n(saved.propsW, PROPS_W.min, PROPS_W.max, PROPS_W.initial), focus: false, propsTab: 'object', menu: null, clipboard: [], pasteCount: 0
+  toolbar: Array.isArray(saved.toolbar) && saved.toolbar.join() !== OLD_TOOLBAR ? saved.toolbar.filter((x): x is string => typeof x === 'string').slice(0, 60) : DEFAULT_TOOLBAR,
+  toolbox: saved.toolbox !== false, props: !phone && saved.props !== false, propsW: n(saved.propsW, PROPS_W.min, PROPS_W.max, PROPS_W.initial), focus: false, propsTab: 'object', panel: null, jump: null, menu: null, clipboard: [], pasteCount: 0
 });
 
 export function saveDesignPrefs(): void {
@@ -77,3 +88,12 @@ export function saveDesignPrefs(): void {
 }
 
 export const ZOOM = { min: 0.05, max: 64 };
+
+// The Nesting panel gives way to what the operator does next: picking a drawing tool or selecting an object.
+let last = designStore.get();
+designStore.subscribe(() => {
+  const s = designStore.get(), prev = last;
+  last = s;
+  if (!s.panel) return;
+  if ((s.tool !== prev.tool && s.tool !== 'pick') || (s.selected !== prev.selected && s.selected.length)) designStore.patch({ panel: null });
+});

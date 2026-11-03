@@ -2,7 +2,7 @@ import type { ImportIssue, ImportReport } from '../engines/svg-parser/report';
 import { issueSeverity } from '../engines/svg-parser/report';
 import { defaultSettings } from '../features/nesting/model';
 import type { Matrix, Part, Point, Polygon, Rect, StartSpec } from '../types/geometry';
-import type { ShapeKind, Subpath, VectorDocument, VItem, VLayer } from '../engines/vector-engine/types';
+import type { ShapeKind, Subpath, TextSource, VectorDocument, VItem, VLayer } from '../engines/vector-engine/types';
 import type { Arrange, CornerMode, CutOptions, CutOrder, Design, Layout, MachineProfile, NestMode, PlacedPiece, Project, RowSettings, Settings, SheetLayout, UnplacedPiece } from '../types/project';
 
 export const FILE_FORMAT = 'rieb-snor-project';
@@ -182,7 +182,18 @@ export function readProject(v: unknown): Project {
 const MAX_DEPTH = 20, MAX_ITEMS = 50_000;
 const point = (v: unknown, f: string): Point => { const p = arr(v, f); return [num(p[0], f), num(p[1], f)]; };
 const color = (v: unknown, f: string): string | null => (v === null ? null : /^#[0-9a-f]{3,8}$/i.test(str(v, f)) ? v as string : bad(f));
-const KINDS: ShapeKind[] = ['path', 'rect', 'ellipse', 'polygon', 'star', 'spiral', 'grid', 'line', 'polyline', 'freehand', 'curves'];
+const KINDS: ShapeKind[] = ['path', 'rect', 'ellipse', 'polygon', 'star', 'spiral', 'grid', 'line', 'polyline', 'freehand', 'curves', 'text'];
+const ALIGN = ['left', 'center', 'right'] as const;
+
+/** What the Text tool stored with its curves, so the text can be edited again. Bounded like every other field. */
+function textSource(v: unknown): TextSource {
+  const o = obj(v, 'item.text');
+  return {
+    text: str(o.text, 'item.text'), font: str(o.font, 'item.text.font'), refGlyph: str(o.refGlyph, 'item.text.refGlyph').slice(0, 8),
+    refHeight: pos(o.refHeight, 'item.text.refHeight'), align: oneOf(o.align, ALIGN, 'item.text.align'), lineGap: pos(o.lineGap, 'item.text.lineGap'),
+    tracking: num(o.tracking, 'item.text.tracking'), joined: bool(o.joined, 'item.text.joined')
+  };
+}
 
 /** The design page, checked node by node with the same limits as the rest of the file. */
 export function readDocument(v: unknown, r = new Reader()): VectorDocument {
@@ -208,7 +219,9 @@ export function readDocument(v: unknown, r = new Reader()): VectorDocument {
     });
     return {
       ...base, type: 'path', kind: oneOf(q.kind, KINDS, 'item.kind'), subpaths, matrix: m as Matrix,
-      style: { fill: color(s.fill, 'style.fill'), stroke: color(s.stroke, 'style.stroke'), strokeWidth: pos(s.strokeWidth, 'style.strokeWidth') }
+      style: { fill: color(s.fill, 'style.fill'), stroke: color(s.stroke, 'style.stroke'), strokeWidth: pos(s.strokeWidth, 'style.strokeWidth') },
+      ...(q.fillRule === undefined ? {} : { fillRule: oneOf(q.fillRule, ['nonzero'] as const, 'item.fillRule') }),
+      ...(q.text === undefined ? {} : { text: textSource(q.text) })
     };
   };
   const layers: VLayer[] = arr(o.layers, 'document.layers').map(l => {

@@ -7,11 +7,18 @@ import { commit, projectStore } from '../../stores/project-store';
 import { Store } from '../../stores/store';
 import { closeModal, go, toast } from '../../stores/ui-store';
 import { summarise, textDesign, type TextSummary } from './geometry';
-import { BUNDLED_FONTS, findSystemFonts, loadFontFile, referenceRatio, renderText, TextRenderError, type FontChoice, type TextRenderCode, type TextRenderResult } from './render';
+import { textToRings } from './convert';
+import { BUNDLED_FONTS, DEFAULT_FONT_ID, findSystemFonts, loadFontFile, referenceRatio, TextRenderError, type FontChoice, type TextRenderCode, type TextRenderResult } from './render';
 
-export const MAX_CHARS = 300, MIN_HEIGHT = 5, MAX_HEIGHT = 1000;
+export const MAX_CHARS = 300, MIN_HEIGHT = 5, MAX_HEIGHT = 1000, MIN_TRACKING = -50, MAX_TRACKING = 500;
 
-export interface TextDraft { text: string; fontId: string; refGlyph: string; refHeight: number; align: 'left' | 'center' | 'right'; lineGap: number }
+export interface TextDraft {
+  text: string; fontId: string; refGlyph: string; refHeight: number; align: 'left' | 'center' | 'right'; lineGap: number;
+  /** Extra space between letters, mm. */
+  tracking: number;
+  /** Join overlapping parts into clean cutting outlines when converting. */
+  join: boolean;
+}
 
 export interface TextState extends TextDraft {
   fonts: FontChoice[];
@@ -23,28 +30,35 @@ export interface TextState extends TextDraft {
   result: { key: string; render: TextRenderResult; built: BuildResult; summary: TextSummary } | null;
   busy: { stage: 'render' | 'build'; done: number; total: number } | null;
   error: TextRenderCode | null;
+  /** The characters behind a 'missing' error. */
+  errorDetail: string;
   /** Reference glyph height over font size, for the live preview. */
   ratio: { font: string; glyph: string; value: number } | null;
 }
 
 const DRAFT = 'rieb-snor.text';
-function readDraft(): Partial<TextDraft> {
+/** Drafts saved before Rieb CNC Khmer existed keep their text and sizes but start on the new default font. */
+const DRAFT_VERSION = 2;
+function readDraft(): Partial<TextDraft> & { v?: number } {
   try { return JSON.parse(localStorage.getItem(DRAFT) || '{}'); } catch { return {}; }
 }
 const draft = readDraft();
 
 export const textStore = new Store<TextState>({
   text: typeof draft.text === 'string' ? draft.text.slice(0, MAX_CHARS) : '',
-  fontId: typeof draft.fontId === 'string' && draft.fontId.startsWith('system-') ? draft.fontId : BUNDLED_FONTS.some(f => f.id === draft.fontId) ? draft.fontId! : BUNDLED_FONTS[0].id,
+  fontId: draft.v !== DRAFT_VERSION ? DEFAULT_FONT_ID
+    : typeof draft.fontId === 'string' && draft.fontId.startsWith('system-') ? draft.fontId : BUNDLED_FONTS.some(f => f.id === draft.fontId) ? draft.fontId! : DEFAULT_FONT_ID,
   refGlyph: typeof draft.refGlyph === 'string' && draft.refGlyph.trim() ? draft.refGlyph : 'ក',
   refHeight: typeof draft.refHeight === 'number' && draft.refHeight >= MIN_HEIGHT && draft.refHeight <= MAX_HEIGHT ? draft.refHeight : 120,
   align: draft.align === 'left' || draft.align === 'right' ? draft.align : 'center',
   lineGap: typeof draft.lineGap === 'number' && draft.lineGap >= 0 ? draft.lineGap : 20,
+  tracking: typeof draft.tracking === 'number' && draft.tracking >= MIN_TRACKING && draft.tracking <= MAX_TRACKING ? draft.tracking : 0,
+  join: draft.join !== false,
   fonts: BUNDLED_FONTS, fontsScanned: false,
-  previewKey: null, acceptedKey: null, addedKey: null, result: null, busy: null, error: null, ratio: null
+  previewKey: null, acceptedKey: null, addedKey: null, result: null, busy: null, error: null, errorDetail: '', ratio: null
 });
 
-export const inputKey = (s: TextDraft): string => JSON.stringify([s.text, s.fontId, s.refGlyph, s.refHeight, s.align, s.lineGap]);
+export const inputKey = (s: TextDraft): string => JSON.stringify([s.text, s.fontId, s.refGlyph, s.refHeight, s.align, s.lineGap, s.tracking, s.join]);
 export const fontOf = (s: TextState): FontChoice | undefined => s.fonts.find(f => f.id === s.fontId);
 
 export type TextProblem = 'empty' | 'long' | 'font' | 'height' | 'glyph';
@@ -58,15 +72,15 @@ export function textProblems(s: TextState): { text: TextProblem | null; settings
 
 export function editText(part: Partial<TextDraft>): void {
   textStore.patch({ ...part, error: null });
-  const { text, fontId, refGlyph, refHeight, align, lineGap } = textStore.get();
-  try { localStorage.setItem(DRAFT, JSON.stringify({ text, fontId, refGlyph, refHeight, align, lineGap })); } catch { /* the draft is only a convenience */ }
+  const { text, fontId, refGlyph, refHeight, align, lineGap, tracking, join } = textStore.get();
+  try { localStorage.setItem(DRAFT, JSON.stringify({ v: DRAFT_VERSION, text, fontId, refGlyph, refHeight, align, lineGap, tracking, join })); } catch { /* the draft is only a convenience */ }
 }
 
 export function scanFonts(): void {
   if (textStore.get().fontsScanned) return;
   const found = findSystemFonts(), uploaded = textStore.get().fonts.filter(f => f.source === 'file');
   textStore.patch({ fonts: [...BUNDLED_FONTS, ...found, ...uploaded], fontsScanned: true });
-  if (!fontOf(textStore.get())) editText({ fontId: BUNDLED_FONTS[0].id });
+  if (!fontOf(textStore.get())) editText({ fontId: DEFAULT_FONT_ID });
 }
 
 export async function addFontFile(file: File): Promise<void> {
@@ -102,7 +116,7 @@ export async function convertText(): Promise<void> {
   const key = inputKey(s);
   textStore.patch({ busy: { stage: 'render', done: 0, total: 1 }, error: null, result: null, acceptedKey: null });
   try {
-    const render = await renderText({ text: s.text, font, refGlyph: s.refGlyph.trim(), refHeight: s.refHeight, align: s.align, lineGap: s.lineGap },
+    const render = await textToRings({ text: s.text, font, refGlyph: s.refGlyph.trim(), refHeight: s.refHeight, align: s.align, lineGap: s.lineGap, tracking: s.tracking },
       (done, total) => textStore.patch({ busy: { stage: 'render', done, total } }));
     textStore.patch({ busy: { stage: 'build', done: 0, total: 1 } });
     const built = await startJob({ kind: 'parts', polys: render.rings }).promise;
@@ -112,7 +126,7 @@ export async function convertText(): Promise<void> {
     if (inputKey(textStore.get()) === key) textStore.patch({ result: { key, render, built, summary }, busy: null });
     else textStore.patch({ busy: null });
   } catch (e) {
-    textStore.patch({ busy: null, error: e instanceof TextRenderError ? e.code : 'blank' });
+    textStore.patch({ busy: null, error: e instanceof TextRenderError ? e.code : 'blank', errorDetail: e instanceof TextRenderError ? e.detail : '' });
     if (!(e instanceof TextRenderError)) toast(tr('toast.failed', { why: e instanceof Error ? e.message : String(e) }), true);
   }
 }

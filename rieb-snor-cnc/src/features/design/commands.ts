@@ -5,11 +5,14 @@ import type { IconName } from '../../components/icons';
 import { activeLayout, projectStore, redo, undo } from '../../stores/project-store';
 import { go, openModal, savePrefs, uiStore } from '../../stores/ui-store';
 import {
-  alignSelection, breakApartSelection, combineSelection, copySelection, cutSelection, deleteSelection, distributeSelection,
+  alignSelection, arrangeSelection, breakApartSelection, cleanSelection, combineSelection, copySelection, cutSelection, deleteSelection, distributeSelection,
   duplicateSelection, exportSvg, fitPage, fitSelection, flipSelection, groupSelection, hasHidden, hasLocked, hasSelection, hideSelection,
-  lockSelection, newLayer, orderSelection, pageFromSheet, paste, reverseSelection, rotateSelection, selectAll, selection, sendToProduction,
-  showAll, ungroupSelection, unlockAll, zoomBy, currentDoc
+  joinSelection, lockSelection, newLayer, orderSelection, pageFromSheet, paste, reverseSelection, rotateSelection, selectAll, selectCurves, selection,
+  sendToProduction, separateSelection, showAll, ungroupSelection, unlockAll, zoomBy, currentDoc
 } from './actions';
+import { setSettings } from '../nesting/SheetPanel';
+import { textProblems, textStore } from '../text/text-store';
+import { convertToCurves, startTextTool } from './text-tool';
 import { designStore, saveDesignPrefs, type DesignState } from './design-store';
 import { findTop } from '../../engines/vector-engine/document';
 
@@ -36,6 +39,10 @@ const multiPath = () => { const doc = currentDoc(); return selection().some(id =
 const props = (tab: DesignState['propsTab']) => () => { designStore.patch({ props: true, propsTab: tab }); saveDesignPrefs(); };
 const dialog = (design: 'palette' | 'shortcuts' | 'customize') => () => uiStore.patch({ dialog: { design } });
 const hasLayout = () => !!activeLayout(projectStore.get().project);
+const textReady = () => { const p = textProblems(textStore.get()); return !p.text && !p.settings; };
+const hasCurves = () => { const doc = currentDoc(); return doc.layers.some(l => l.items.length > 0); };
+const jump = (section: 'align' | 'curves') => () => designStore.patch({ tool: 'pick', panel: null, props: true, propsTab: 'object', jump: { section, n: (designStore.get().jump?.n ?? 0) + 1 } });
+const nesting = () => designStore.patch({ panel: 'nesting', props: true, tool: 'pick', menu: null });
 
 export const COMMANDS: Command[] = [
   { id: 'file.new', label: 'nav.new', icon: 'new', run: () => void createProject().then(() => go('design')) },
@@ -83,7 +90,10 @@ export const COMMANDS: Command[] = [
   { id: 'object.hide', label: 'design.cmd.hide', icon: 'eyeOff', run: hideSelection, enabled: sel(), advanced: true },
   { id: 'object.showAll', label: 'design.cmd.showAll', icon: 'eye', run: showAll, enabled: hasHidden, advanced: true },
 
-  { id: 'text.khmer', label: 'design.cmd.khmerText', icon: 'text', keys: 'F8', run: () => openModal('text') },
+  // F8 belongs to the Text tool in the toolbox; this command puts it on the toolbar and in the Text menu.
+  { id: 'tool.text', label: 'tt.tool', icon: 'text', run: () => startTextTool('text') },
+  { id: 'text.convert', label: 'tt.convert', icon: 'curves', keys: 'Ctrl+Q', run: () => void convertToCurves(), enabled: textReady },
+  { id: 'text.khmer', label: 'design.cmd.khmerText', icon: 'text', run: () => openModal('text') },
 
   { id: 'arrange.alignLeft', label: 'align.left', icon: 'alignLeft', keys: 'L', run: () => alignSelection('left'), enabled: sel() },
   { id: 'arrange.alignCenter', label: 'align.center', icon: 'alignCenter', keys: 'C', run: () => alignSelection('center'), enabled: sel() },
@@ -98,6 +108,16 @@ export const COMMANDS: Command[] = [
   { id: 'arrange.back', label: 'design.cmd.back', icon: 'back', keys: 'Shift+PageDown', run: () => orderSelection('back'), enabled: sel() },
   { id: 'arrange.forward', label: 'design.cmd.forward', icon: 'up', keys: 'Ctrl+PageUp', run: () => orderSelection('forward'), enabled: sel(), advanced: true },
   { id: 'arrange.backward', label: 'design.cmd.backward', icon: 'down', keys: 'Ctrl+PageDown', run: () => orderSelection('backward'), enabled: sel(), advanced: true },
+
+  { id: 'vector.selectCurves', label: 'design.cmd.selectCurves', icon: 'selectAll', run: selectCurves, enabled: hasCurves },
+  { id: 'vector.join', label: 'design.cmd.join', icon: 'weld', keys: 'Ctrl+J', run: joinSelection, enabled: sel() },
+  { id: 'vector.separate', label: 'design.cmd.separate', icon: 'separate', keys: 'Ctrl+Shift+K', run: separateSelection, enabled: hasPaths },
+  { id: 'vector.clean', label: 'design.cmd.clean', icon: 'clean', run: cleanSelection, enabled: sel() },
+
+  { id: 'layout.arrange', label: 'design.cmd.arrange', icon: 'arrange', run: arrangeSelection, enabled: hasCurves },
+  { id: 'layout.align', label: 'design.cmd.alignPanel', icon: 'alignCenter', run: jump('align') },
+  { id: 'layout.rows', label: 'design.cmd.rows', icon: 'rows', run: () => { setSettings(x => ({ ...x, mode: 'auto', arrange: 'rows', cut: { ...x.cut, order: 'rows' } })); nesting(); } },
+  { id: 'layout.nesting', label: 'design.cmd.nestPanel', icon: 'nest', run: nesting },
 
   { id: 'path.combine', label: 'design.cmd.combine', icon: 'combine', keys: 'Ctrl+L', run: combineSelection, enabled: sel(2) },
   { id: 'path.breakApart', label: 'design.cmd.breakApart', icon: 'breakApart', keys: 'Ctrl+K', run: breakApartSelection, enabled: multiPath },
@@ -139,11 +159,11 @@ export const MENUS: Menu[] = [
   { id: 'view', label: 'design.menu.view', items: ['view.zoomIn', 'view.zoomOut', 'view.zoom100', 'view.fitPage', 'view.fitSelection', 'view.focus', '|', 'view.grid', 'view.rulers', 'view.snap', '|', 'view.theme'] },
   { id: 'layout', label: 'design.menu.layout', items: ['layout.page', 'layout.pageFromSheet', '|', 'layout.newLayer'] },
   { id: 'object', label: 'design.menu.object', items: ['object.group', 'object.ungroup', '|', 'object.transform', 'object.rotateCw', 'object.rotateCcw', 'object.flipH', 'object.flipV', '|', 'object.lock', 'object.unlockAll', 'object.hide', 'object.showAll'] },
-  { id: 'text', label: 'design.menu.text', items: ['text.khmer'] },
-  { id: 'arrange', label: 'design.menu.arrange', items: ['arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight', 'arrange.alignTop', 'arrange.alignMiddle', 'arrange.alignBottom', 'arrange.centerPage', '|', 'arrange.distributeH', 'arrange.distributeV', '|', 'arrange.front', 'arrange.back', 'arrange.forward', 'arrange.backward'] },
-  { id: 'path', label: 'design.menu.path', items: ['path.combine', 'path.breakApart', 'path.reverse'] },
+  { id: 'text', label: 'design.menu.text', items: ['tool.text', 'text.convert', '|', 'text.khmer'] },
+  { id: 'arrange', label: 'design.menu.arrange', items: ['arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight', 'arrange.alignTop', 'arrange.alignMiddle', 'arrange.alignBottom', 'arrange.centerPage', '|', 'layout.arrange', 'arrange.distributeH', 'arrange.distributeV', '|', 'arrange.front', 'arrange.back', 'arrange.forward', 'arrange.backward'] },
+  { id: 'path', label: 'design.menu.path', items: ['vector.selectCurves', '|', 'vector.join', 'vector.separate', 'vector.clean', '|', 'path.combine', 'path.breakApart', 'path.reverse'] },
   { id: 'tools', label: 'design.menu.tools', items: ['tools.palette', 'tools.shortcuts', 'tools.customize', '|', 'tools.advanced'] },
-  { id: 'cnc', label: 'design.menu.cnc', items: ['cnc.send', '|', 'cnc.production', 'cnc.nesting', 'cnc.toolpath', 'cnc.machine', 'cnc.gcode', 'cnc.simulation', 'cnc.export'] },
+  { id: 'cnc', label: 'design.menu.cnc', items: ['cnc.send', 'layout.nesting', 'layout.rows', '|', 'cnc.production', 'cnc.nesting', 'cnc.toolpath', 'cnc.machine', 'cnc.gcode', 'cnc.simulation', 'cnc.export'] },
   { id: 'window', label: 'design.menu.window', items: ['window.toolbox', 'window.properties', 'window.layers', '|', 'window.home', 'window.projects', 'window.shop'] },
   { id: 'help', label: 'design.menu.help', items: ['help.guide', 'tools.shortcuts'] }
 ];
