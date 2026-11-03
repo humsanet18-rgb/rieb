@@ -10,6 +10,8 @@ export interface FontChoice {
   file?: string;
   /** Added to the page when first chosen, rather than by the stylesheet, so the many bundled fonts cost nothing until used. */
   lazy?: boolean;
+  /** For bundled fonts: the licence they are shipped under (SPDX id). */
+  licence?: string;
 }
 
 export const DEFAULT_FONT_ID = 'rieb-cnc-khmer';
@@ -20,9 +22,9 @@ export const DEFAULT_FONT_ID = 'rieb-cnc-khmer';
  * with an installed font of the same name.
  */
 export const BUNDLED_FONTS: FontChoice[] = [
-  { id: DEFAULT_FONT_ID, family: 'Rieb CNC Khmer', weight: 400, label: 'Rieb CNC Khmer', source: 'bundled', file: 'fonts/RiebCNC-Khmer-Regular.ttf' },
-  { id: 'khmer-os-content', family: 'Khmer OS Content', weight: 400, label: 'Khmer OS Content', source: 'bundled', file: 'fonts/KhmerOS-Content.ttf' },
-  ...catalog.map(c => ({ id: c.id, family: `RC ${c.id}`, weight: 400, label: c.label, source: 'bundled' as const, file: c.file, lazy: true }))
+  { id: DEFAULT_FONT_ID, family: 'Rieb CNC Khmer', weight: 400, label: 'Rieb CNC Khmer', source: 'bundled', file: 'fonts/RiebCNC-Khmer-Regular.ttf', licence: 'LGPL-2.1-or-later' },
+  { id: 'khmer-os-content', family: 'Khmer OS Content', weight: 400, label: 'Khmer OS Content', source: 'bundled', file: 'fonts/KhmerOS-Content.ttf', licence: 'LGPL-2.1-or-later' },
+  ...catalog.map(c => ({ id: c.id, family: `RC ${c.id}`, weight: 400, label: c.label, source: 'bundled' as const, file: c.file, lazy: true, licence: c.licence }))
 ];
 
 /** Khmer fonts commonly installed with Windows, macOS, Khmer Unicode packs or Google Fonts. Only those found are offered. */

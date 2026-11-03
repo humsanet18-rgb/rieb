@@ -88,3 +88,12 @@
 - Phone-width screens work, and the Shop screens suit them well, but nesting and the canvas are meant for desktop and tablet.
 - Screen-reader use has labels throughout but has not been tested with an actual screen reader.
 - The app is not installable as a desktop program, by design. It can be added to a home screen as a PWA.
+
+## Design tools added in November 2026
+
+- **No node editing.** Points on a curve cannot be dragged one by one yet. Reshape with Join, Separate, Clean, the property-bar sizes and the shape tools. No menu claims otherwise.
+- **No ruler guides.** Guides cannot be dragged out of the rulers.
+- **Arrange letters** moves top-level objects. A vowel or subscript that is a separate object moves on its own, so group a letter's parts first (Ctrl+G). Text converted in one go is one object and moves as one.
+- **Units** cover design, text and page sizes. Production screens (sheet, nesting, toolpath, G-code, machine) stay in mm, as the TAP file is.
+- **Check before cutting** checks the drawing only: open lines, specks under 0.5 mm², repeated outlines, and separate objects that overlap. It does not know the wire, kerf or machine limits; those are checked in the toolpath and G-code steps. On objects with millions of edge pairs, the overlap test checks corners only, so two shapes that cross without either holding a corner of the other can be missed.
+- **Project thumbnails** are saved with the project list the next time a project is saved. Projects not opened since show a file icon until then. A very detailed page shows its largest outlines only.

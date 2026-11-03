@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { LengthField, useLength } from '../../app/units';
 import { cancelJob, canExportMachineFiles, downloadSvg, downloadTap, downloadZip, generate } from '../../app/actions';
 import { useT, validationText, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
@@ -62,7 +63,7 @@ function TextStep() {
         <small className="hint">{t('quick.textHint')}</small>
       </div>
       <div className="field-grid">
-        <NumberField label={t('quick.height', { glyph: s.refGlyph.trim() || 'ក' })} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={5} testId="q-height"
+        <LengthField label={t('quick.height', { glyph: s.refGlyph.trim() || 'ក' })} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={5} testId="q-height"
           onChange={v => { if (v !== null) editText({ refHeight: v }); }} />
         <div className="field">
           <span className="label-row"><span id="q-align">{t('tt.align')}</span></span>
@@ -98,6 +99,7 @@ function TextStep() {
 /** The text at its real size, with its width and height, as the operator types. */
 function TextView() {
   const { t } = useT();
+  const L = useLength();
   const tool = useStore(textTool, x => x);
   const s = useStore(textStore, x => x);
   const key = inputKey(s);
@@ -112,8 +114,8 @@ function TextView() {
         <path className="q-glyphs" d={d} fillRule="nonzero" />
       </svg>
       <figcaption>
-        <span data-testid="q-size"><b>{r.width.toFixed(1)}</b> × <b>{r.height.toFixed(1)}</b> mm</span>
-        <span className="muted">{t('tt.stat.ref', { glyph: s.refGlyph.trim() })}: {r.refMeasured.toFixed(1)} mm</span>
+        <span data-testid="q-size"><b>{L.fmt(r.width)}</b> × <b>{L.fmt(r.height)}</b> {L.unit}</span>
+        <span className="muted">{t('tt.stat.ref', { glyph: s.refGlyph.trim() })}: {L.show(r.refMeasured)}</span>
       </figcaption>
     </figure>
   );

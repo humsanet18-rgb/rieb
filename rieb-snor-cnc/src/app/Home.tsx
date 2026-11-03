@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon, type IconName } from '../components/icons';
+import { ProjectThumb } from '../components/ProjectThumb';
+import { projectThumb } from '../services/thumbnail';
+import { FontSample } from '../features/text/FontStudio';
+import { fontPrefs } from '../features/text/font-prefs';
+import { editText, textStore } from '../features/text/text-store';
 import { layoutStats } from '../features/nesting/model';
 import { openProject } from '../features/projects/ProjectsPage';
 import { listProjects, type ProjectSummary } from '../services/db';
@@ -11,6 +16,31 @@ import { addSample } from './actions';
 import { useT, type Key } from './i18n';
 import { FLOW, useFlow } from './sections';
 import { runTool, toolForFlow } from './tools';
+
+/** The fonts used last, each shown in itself; choosing one starts the Text tool with it. */
+function RecentFonts() {
+  const { t } = useT();
+  const recent = useStore(fontPrefs, s => s.recent), fonts = useStore(textStore, s => s.fonts);
+  const list = recent.map(id => fonts.find(f => f.id === id)).filter(f => !!f).slice(0, 6);
+  if (!list.length) return null;
+  return (
+    <section className="panel-box" aria-labelledby="fonts-head" data-testid="home-fonts">
+      <div className="box-head">
+        <h2 id="fonts-head">{t('home.fonts')}</h2>
+      </div>
+      <ul className="home-fonts">
+        {list.map(f => (
+          <li key={f.id}>
+            <button type="button" onClick={() => { editText({ fontId: f.id }); go('design'); startTextTool('text'); }} data-testid={`home-font-${f.id}`}>
+              <FontSample font={f} text="កខគ" />
+              <small>{f.label}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function Action({ icon, title, sub, onClick, testId, primary }: { icon: IconName; title: string; sub: string; onClick: () => void; testId: string; primary?: boolean }) {
   return (
@@ -34,6 +64,7 @@ export function Home() {
   const pieces = project.designs.reduce((n, d) => n + d.qty * d.parts.length, 0);
   const firstOpen = FLOW.find(s => flow[s] !== 'done') ?? 'export';
   const others = (recent ?? []).filter(r => r.id !== project.id).slice(0, 5);
+  const thumb = useMemo(() => projectThumb(project), [project.document, project.designs]);
   return (
     <div className="page home" data-testid="home">
       <header className="page-head">
@@ -62,7 +93,10 @@ export function Home() {
             <h2 id="current-head">{t('home.current')}</h2>
             <button type="button" className="btn primary" onClick={() => runTool(toolForFlow(firstOpen).id)} data-testid="home-continue">{t('home.continue')}<Icon name="arrowRight" size={16} /></button>
           </div>
-          <p className="project-title">{project.name}</p>
+          <div className="current-project">
+            <ProjectThumb thumb={thumb} size={64} />
+            <p className="project-title">{project.name}</p>
+          </div>
           <p className="hint">{t('home.stats', { designs: project.designs.length, pieces, sheets: stats?.sheets ?? 0 })}</p>
           <h3 className="mini-head">{t('flow.title')}</h3>
           <ol className="flow-list" data-testid="flow">
@@ -88,7 +122,7 @@ export function Home() {
               {others.map(r => (
                 <li key={r.id}>
                   <button type="button" onClick={() => void openProject(r.id)}>
-                    <Icon name="file" size={18} />
+                    <ProjectThumb thumb={r.thumb} size={40} />
                     <span><b>{r.name}</b><small>{t('open.summary', { designs: r.designs, sheets: r.sheets, date: new Date(r.updatedAt).toLocaleDateString(lang === 'km' ? 'km-KH' : 'en-GB') })}</small></span>
                   </button>
                 </li>
@@ -96,6 +130,8 @@ export function Home() {
             </ul>
           ) : <p className="empty-note">{t('home.noOthers')}</p>}
         </section>
+
+        <RecentFonts />
 
         {!guided && (
           <section className="panel-box guide" aria-labelledby="guide-head" data-testid="guide">

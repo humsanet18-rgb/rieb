@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type PointerEvent } from 'react';
+import { LengthField } from '../../app/units';
 import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { ModalTabs } from '../../components/modal';
@@ -15,6 +16,8 @@ import {
 import { designStore, PROPS_W, saveDesignPrefs, type PropsTab } from './design-store';
 import { uiStore } from '../../stores/ui-store';
 import { editTextItem } from './text-tool';
+import { ArrangePanel } from './ArrangePanel';
+import { CheckPanel } from './CheckPanel';
 import { AlignSection, CurvesSection, NestingPanel, OutputSection, TextToolPanel } from './ToolPanels';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -74,10 +77,10 @@ function ObjectTab() {
         {' · '}{t('design.props.nodes', { n: st.nodes })}{' · '}{t('design.props.contours', { n: st.closed + st.open })}
       </p>
       <div className="field-grid">
-        <NumberField label={t('design.props.x')} value={r2(box.x0)} step={1} onChange={v => v !== null && setSelectionBox({ x: v }, ratio)} testId="design-prop-x" />
-        <NumberField label={t('design.props.y')} value={r2(box.y0)} step={1} onChange={v => v !== null && setSelectionBox({ y: v }, ratio)} testId="design-prop-y" />
-        <NumberField label={t('design.props.w')} value={r2(box.x1 - box.x0)} min={0.01} step={1} onChange={v => v !== null && setSelectionBox({ w: v }, ratio)} testId="design-prop-w" />
-        <NumberField label={t('design.props.h')} value={r2(box.y1 - box.y0)} min={0.01} step={1} onChange={v => v !== null && setSelectionBox({ h: v }, ratio)} testId="design-prop-h" />
+        <LengthField label={t('design.props.x')} value={r2(box.x0)} step={1} onChange={v => v !== null && setSelectionBox({ x: v }, ratio)} testId="design-prop-x" />
+        <LengthField label={t('design.props.y')} value={r2(box.y0)} step={1} onChange={v => v !== null && setSelectionBox({ y: v }, ratio)} testId="design-prop-y" />
+        <LengthField label={t('design.props.w')} value={r2(box.x1 - box.x0)} min={0.01} step={1} onChange={v => v !== null && setSelectionBox({ w: v }, ratio)} testId="design-prop-w" />
+        <LengthField label={t('design.props.h')} value={r2(box.y1 - box.y0)} min={0.01} step={1} onChange={v => v !== null && setSelectionBox({ h: v }, ratio)} testId="design-prop-h" />
       </div>
       <Check label={t('design.props.ratio')} checked={ratio} onChange={setRatio} testId="design-prop-ratio" />
       {one && <p className="muted" data-testid="design-prop-angle">{t('design.props.angle', { n: r2(rotationOf(one)) })}</p>}
@@ -145,7 +148,7 @@ function StyleTab() {
     <div className="props-body">
       <ColorRow label={t('design.style.fill')} value={same('fill')} fallback={FILL_DEFAULT} onChange={fill => styleSelection({ fill })} testId="design-fill" />
       <ColorRow label={t('design.style.stroke')} value={same('stroke')} fallback={STROKE_DEFAULT} onChange={stroke => styleSelection({ stroke })} testId="design-stroke" />
-      <NumberField label={t('design.style.width')} value={width ?? null} optional min={0} max={50} step={0.1} onChange={v => v !== null && styleSelection({ strokeWidth: v })} testId="design-stroke-width" />
+      <LengthField label={t('design.style.width')} value={width ?? null} optional min={0} max={50} step={0.1} onChange={v => v !== null && styleSelection({ strokeWidth: v })} testId="design-stroke-width" />
       <p className="muted">{t('design.style.note')}</p>
     </div>
   );
@@ -195,8 +198,8 @@ function PageTab() {
   return (
     <div className="props-body">
       <div className="field-grid">
-        <NumberField label={t('design.page.w')} value={page.w} min={1} max={100000} onChange={v => v !== null && setPage(v, page.h)} testId="design-page-w" />
-        <NumberField label={t('design.page.h')} value={page.h} min={1} max={100000} onChange={v => v !== null && setPage(page.w, v)} testId="design-page-h" />
+        <LengthField label={t('design.page.w')} value={page.w} min={1} max={100000} onChange={v => v !== null && setPage(v, page.h)} testId="design-page-w" />
+        <LengthField label={t('design.page.h')} value={page.h} min={1} max={100000} onChange={v => v !== null && setPage(page.w, v)} testId="design-page-h" />
       </div>
       <div className="btn-row">
         <button type="button" className="btn" disabled={page.w === sheetW && page.h === sheetH} onClick={pageFromSheet} data-testid="design-page-sheet">
@@ -261,7 +264,7 @@ export function DesignProperties() {
   const panel = useStore(designStore, s => s.panel);
   // A modal shows the same nesting fields; only one copy is on screen at a time.
   const modal = useStore(uiStore, s => !!s.dialog);
-  const context = tool === 'text' ? 'text' : panel === 'nesting' && !modal ? 'nesting' : null;
+  const context = tool === 'text' ? 'text' : panel === 'nesting' && !modal ? 'nesting' : panel === 'arrange' ? 'arrange' : panel === 'check' ? 'check' : null;
   if (!open) {
     return (
       <aside className="design-props collapsed" aria-label={t('design.cmd.properties')} data-testid="design-props-strip">
@@ -279,7 +282,7 @@ export function DesignProperties() {
       <ResizeHandle />
       {context ? (
         <div className="design-props-head context">
-          <h2 className="props-title"><Icon name={context === 'text' ? 'text' : 'nest'} size={18} />{t(context === 'text' ? 'tt.tool' : 'design.cmd.nestPanel')}</h2>
+          <h2 className="props-title"><Icon name={context === 'text' ? 'text' : context === 'arrange' ? 'arrange' : context === 'check' ? 'check' : 'nest'} size={18} />{t(context === 'text' ? 'tt.tool' : context === 'arrange' ? 'ar.title' : context === 'check' ? 'chk.title' : 'design.cmd.nestPanel')}</h2>
           <button type="button" className="icon-btn" title={t('design.props.collapse')} aria-label={t('design.props.collapse')} onClick={() => setOpen(false)} data-testid="design-props-close">
             <Icon name="panelRight" size={18} />
           </button>
@@ -293,7 +296,9 @@ export function DesignProperties() {
       </div>
       )}
       {context === 'text' ? <div className="design-props-panel"><TextToolPanel /></div>
-        : context === 'nesting' ? <div className="design-props-panel"><NestingPanel /></div> :
+        : context === 'nesting' ? <div className="design-props-panel"><NestingPanel /></div>
+        : context === 'arrange' ? <div className="design-props-panel"><ArrangePanel /></div>
+        : context === 'check' ? <div className="design-props-panel"><CheckPanel /></div> :
       <div role="tabpanel" aria-label={t(TABS.find(x => x.id === tab)!.label)} className="design-props-panel">
         {tab === 'object' ? <ObjectTab /> : tab === 'style' ? <StyleTab /> : tab === 'layers' ? <LayersTab /> : <PageTab />}
       </div>}

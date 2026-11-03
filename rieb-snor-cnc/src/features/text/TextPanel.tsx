@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { LengthField } from '../../app/units';
 import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
-import { NumberField, SelectField, Stat } from '../../components/ui';
+import { SelectField, Stat } from '../../components/ui';
 import { useStore } from '../../stores/store';
 import {
   acceptOutlines, addFontFile, addToProject, confirmPreview, convertText, downloadTextSvg, editText, inputKey, MAX_CHARS, MAX_HEIGHT, measureRatio,
@@ -100,11 +101,11 @@ export function TextPanel() {
               <input id="ref-glyph" type="text" className="glyph-input" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" aria-invalid={problems.settings === 'glyph'}
                 onChange={e => editText({ refGlyph: e.target.value })} data-testid="ref-glyph" />
             </div>
-            <NumberField label={t('text.refHeight')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="ref-height"
+            <LengthField label={t('text.refHeight')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="ref-height"
               onChange={v => { if (v !== null) editText({ refHeight: v }); }} />
             <SelectField label={t('text.align')} value={s.align} wide={false} onChange={align => editText({ align })} testId="text-align"
               options={[{ value: 'left', label: t('text.align.left') }, { value: 'center', label: t('text.align.center') }, { value: 'right', label: t('text.align.right') }]} />
-            <NumberField label={t('text.lineGap')} value={s.lineGap} min={0} max={1000} step={1} onChange={v => { if (v !== null) editText({ lineGap: v }); }} testId="line-gap" />
+            <LengthField label={t('text.lineGap')} value={s.lineGap} min={0} max={1000} step={1} onChange={v => { if (v !== null) editText({ lineGap: v }); }} testId="line-gap" />
           </div>
           <p className="ref-explain" data-testid="ref-explain"><Icon name="ruler" size={16} /><span>{t('text.refHint', { glyph: s.refGlyph.trim() || 'ក', h: s.refHeight })}</span></p>
           {problems.settings === 'height' && <p className="notice bad">{t('text.heightRange', { min: MIN_HEIGHT, max: MAX_HEIGHT })}</p>}

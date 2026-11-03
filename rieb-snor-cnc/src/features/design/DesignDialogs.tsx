@@ -7,6 +7,7 @@ import { useStore } from '../../stores/store';
 import { COMMANDS, command, isEnabled, type Command } from './commands';
 import { DEFAULT_TOOLBAR, designStore, saveDesignPrefs } from './design-store';
 import { OptionsDialog } from './OptionsDialog';
+import { FontStudio } from '../text/FontStudio';
 import { TOOL_DEFS } from './Toolbars';
 
 const close = () => uiStore.patch({ dialog: null });
@@ -126,5 +127,5 @@ function CustomizeToolbar() {
 }
 
 export function DesignDialogs({ which }: { which: DesignDialog }) {
-  return which === 'palette' ? <CommandPalette /> : which === 'shortcuts' ? <ShortcutsDialog /> : which === 'options' ? <OptionsDialog /> : <CustomizeToolbar />;
+  return which === 'palette' ? <CommandPalette /> : which === 'shortcuts' ? <ShortcutsDialog /> : which === 'fonts' ? <FontStudio /> : which === 'options' ? <OptionsDialog /> : <CustomizeToolbar />;
 }

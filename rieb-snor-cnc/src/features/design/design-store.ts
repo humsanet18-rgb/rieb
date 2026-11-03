@@ -1,7 +1,7 @@
 import type { VItem } from '../../engines/vector-engine/types';
 import { Store } from '../../stores/store';
 
-export type DesignTool = 'pick' | 'move' | 'text' | 'pan' | 'zoom' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand';
+export type DesignTool = 'pick' | 'move' | 'text' | 'pan' | 'zoom' | 'measure' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand';
 export type PropsTab = 'object' | 'style' | 'layers' | 'page';
 
 export interface DesignState {
@@ -39,7 +39,7 @@ export interface DesignState {
   focus: boolean;
   propsTab: PropsTab;
   /** What the properties panel shows when no tool or selection decides it: the Nesting settings, or the usual tabs. */
-  panel: 'nesting' | null;
+  panel: 'nesting' | 'arrange' | 'check' | null;
   /** A section of the Object panel to scroll to and highlight, e.g. from the toolbox's Align button. */
   jump: { section: 'align' | 'curves'; n: number } | null;
   menu: string | null;
@@ -95,5 +95,6 @@ designStore.subscribe(() => {
   const s = designStore.get(), prev = last;
   last = s;
   if (!s.panel) return;
-  if ((s.tool !== prev.tool && s.tool !== 'pick') || (s.selected !== prev.selected && s.selected.length)) designStore.patch({ panel: null });
+  // Arrange works on the selection, so choosing other objects keeps it open.
+  if ((s.tool !== prev.tool && s.tool !== 'pick') || (s.panel === 'nesting' && s.selected !== prev.selected && s.selected.length)) designStore.patch({ panel: null });
 });

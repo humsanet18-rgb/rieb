@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { Icon } from '../components/icons';
+import { Icon, type IconName } from '../components/icons';
 import { Check, Dialog } from '../components/ui';
 import { ReportDialog } from '../features/svg-import/ReportDialog';
 import { ImportModal } from '../features/svg-import/ImportModal';
@@ -10,13 +10,15 @@ import { MachineModal } from '../features/machine-settings/MachineModal';
 import { GcodeModal } from '../features/export/GcodeModal';
 import { ExportModal } from '../features/export/ExportModal';
 import { DesignDialogs } from '../features/design/DesignDialogs';
+import { CustomizeOptions, PageOptions, ProductionOptions, TextOptions, WorkspaceOptions } from '../features/design/OptionsDialog';
+import { LocalFontsButton, openFontStudio } from '../features/text/FontPicker';
 import { defaultProfile } from '../features/nesting/model';
 import { clearAll } from '../services/db';
 import { ask } from '../stores/confirm-store';
 import { flushSave, projectStore } from '../stores/project-store';
 import { useStore } from '../stores/store';
 import { savePrefs, toast, uiStore, type ToolModal } from '../stores/ui-store';
-import { tr, useT } from './i18n';
+import { tr, useT, type Key } from './i18n';
 import { createProject } from './actions';
 
 const close = () => uiStore.patch({ dialog: null });
@@ -35,9 +37,8 @@ function HelpDialog() {
 
 const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(1)} MB`);
 
-export function SettingsPage() {
+function Storage() {
   const { t } = useT();
-  const lang = useStore(uiStore, s => s.lang), theme = useStore(uiStore, s => s.theme), guided = useStore(uiStore, s => s.guided);
   const [usage, setUsage] = useState<string | null>(null);
   useEffect(() => {
     navigator.storage?.estimate?.().then(e => {
@@ -55,37 +56,72 @@ export function SettingsPage() {
     } catch (e) { toast(tr('toast.failed', { why: e instanceof Error ? e.message : String(e) }), true); }
   };
   return (
-    <div className="page narrow" data-testid="settings">
+    <>
+      <p data-testid="settings-usage">{usage ?? t('settings.storageUnknown')}</p>
+      <p className="hint">{t('settings.privacy')}</p>
+      <div><button type="button" className="btn danger" onClick={() => void wipe()} data-testid="settings-clear"><Icon name="trash" size={16} />{t('settings.clear')}</button></div>
+    </>
+  );
+}
+
+function General() {
+  const { t } = useT();
+  const guided = useStore(uiStore, s => s.guided);
+  return (
+    <>
+      <WorkspaceOptions />
+      <Check label={t('settings.guide')} checked={!guided} onChange={v => { uiStore.patch({ guided: !v }); savePrefs(); }} testId="settings-guide" />
+    </>
+  );
+}
+
+function Fonts() {
+  const { t } = useT();
+  return (
+    <>
+      <TextOptions />
+      <div className="btn-row">
+        <button type="button" className="btn" onClick={openFontStudio} data-testid="settings-font-studio"><Icon name="text" size={16} />{t('fs.title')}</button>
+        <LocalFontsButton testId="settings-font-local" />
+      </div>
+    </>
+  );
+}
+
+type SettingsCat = 'general' | 'page' | 'fonts' | 'production' | 'customize' | 'storage';
+const SETTINGS: { id: SettingsCat; icon: IconName; label: Key; body: () => ReactNode }[] = [
+  { id: 'general', icon: 'gear', label: 'settings.cat.general', body: () => <General /> },
+  { id: 'page', icon: 'grid', label: 'opts.cat.page', body: () => <PageOptions /> },
+  { id: 'fonts', icon: 'text', label: 'settings.cat.fonts', body: () => <Fonts /> },
+  { id: 'production', icon: 'machine', label: 'settings.cat.production', body: () => <ProductionOptions /> },
+  { id: 'customize', icon: 'keyboard', label: 'settings.cat.customize', body: () => <CustomizeOptions inSettings /> },
+  { id: 'storage', icon: 'trash', label: 'settings.storage', body: () => <Storage /> }
+];
+
+/** App settings in categories, the same settings (and the same fields) as Design's Options window. */
+export function SettingsPage() {
+  const { t } = useT();
+  const [cat, setCat] = useState<SettingsCat>('general');
+  const on = SETTINGS.find(c => c.id === cat) ?? SETTINGS[0];
+  return (
+    <div className="page settings-page" data-testid="settings">
       <header className="page-head">
         <h1>{t('settings.title')}</h1>
         <p>{t('settings.sub')}</p>
       </header>
-      <section className="panel-box">
-        <h2 className="box-title">{t('settings.appearance')}</h2>
-        <div className="fields">
-          <div className="field">
-            <label htmlFor="set-lang">{t('settings.language')}</label>
-            <select id="set-lang" value={lang} onChange={e => { uiStore.patch({ lang: e.target.value as 'km' | 'en' }); savePrefs(); }}>
-              <option value="km">ខ្មែរ</option><option value="en">English</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="set-theme">{t('settings.theme')}</label>
-            <select id="set-theme" value={theme} onChange={e => { uiStore.patch({ theme: e.target.value as 'light' | 'dark' }); savePrefs(); }}>
-              <option value="light">{t('nav.light')}</option><option value="dark">{t('nav.dark')}</option>
-            </select>
-          </div>
-          <div className="wide">
-            <Check label={t('settings.guide')} checked={!guided} onChange={v => { uiStore.patch({ guided: !v }); savePrefs(); }} />
-          </div>
-        </div>
-      </section>
-      <section className="panel-box">
-        <h2 className="box-title">{t('settings.storage')}</h2>
-        <p>{usage ?? t('settings.storageUnknown')}</p>
-        <p className="hint">{t('settings.privacy')}</p>
-        <div><button type="button" className="btn danger" onClick={() => void wipe()}><Icon name="trash" size={16} />{t('settings.clear')}</button></div>
-      </section>
+      <div className="panel-box opts">
+        <nav className="opts-cats" aria-label={t('settings.title')} data-scroll-strip>
+          {SETTINGS.map(c => (
+            <button key={c.id} type="button" className={cat === c.id ? 'on' : ''} aria-current={cat === c.id ? 'page' : undefined} onClick={() => setCat(c.id)} data-testid={`settings-cat-${c.id}`}>
+              <Icon name={c.icon} size={16} />{t(c.label)}
+            </button>
+          ))}
+        </nav>
+        <section className="opts-body" aria-label={t(on.label)}>
+          <h2 className="opts-head">{t(on.label)}</h2>
+          {on.body()}
+        </section>
+      </div>
     </div>
   );
 }

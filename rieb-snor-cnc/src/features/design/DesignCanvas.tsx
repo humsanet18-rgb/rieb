@@ -1,4 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { arrangeStore } from './ArrangePanel';
+import { useLength } from '../../app/units';
 import { useT } from '../../app/i18n';
 import { editable, flatOf, itemBBox, pathItem, rotateAbout, scaleAbout, selectionBBox, translate, union, worldPaths, placed } from '../../engines/vector-engine/document';
 import { distanceToPolyline, pathData, pointInSubpaths, simplifyPoints, smoothNodes } from '../../engines/vector-engine/path';
@@ -29,7 +31,8 @@ type Drag =
   | { kind: 'marquee' | 'zoom'; start: Point; additive: boolean }
   | { kind: 'pan'; sx: number; sy: number; pan: { x: number; y: number } }
   | { kind: 'shape'; tool: DesignTool; start: Point }
-  | { kind: 'freehand'; pts: Point[] };
+  | { kind: 'freehand'; pts: Point[] }
+  | { kind: 'measure'; start: Point };
 
 /** Every visible item, topmost first, with whether it may be picked. */
 function* pickOrder(doc: VectorDocument): Generator<VItem> {
@@ -75,6 +78,7 @@ function draft(tool: DesignTool, a: Point, b: Point, square: boolean): Subpath[]
 const NICE = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 
 function Ruler({ axis, from, zoom, length, cursor }: { axis: 'x' | 'y'; from: number; zoom: number; length: number; cursor: number | null }) {
+  const L = useLength(), label = (v: number) => +(v / L.scale).toFixed(3);
   const step = NICE.find(n => n * zoom >= 56) ?? 5000, minor = step / (step >= 10 && String(step)[0] === '2' ? 4 : 5);
   const ticks: { v: number; major: boolean }[] = [];
   for (let v = Math.floor(from / minor) * minor; (v - from) * zoom <= length; v += minor) ticks.push({ v: Math.round(v * 1000) / 1000, major: Math.abs(v / step - Math.round(v / step)) < 1e-6 });
@@ -82,8 +86,8 @@ function Ruler({ axis, from, zoom, length, cursor }: { axis: 'x' | 'y'; from: nu
   return (
     <svg className={`design-ruler ${axis}`} aria-hidden="true" width={axis === 'x' ? length : RULER} height={axis === 'x' ? RULER : length}>
       {ticks.map(({ v, major }) => axis === 'x'
-        ? <g key={v}><line x1={at(v)} x2={at(v)} y1={major ? 8 : 15} y2={RULER} />{major && <text x={at(v) + 3} y={10}>{v}</text>}</g>
-        : <g key={v}><line y1={at(v)} y2={at(v)} x1={major ? 8 : 15} x2={RULER} />{major && <text x={10} y={at(v) + 3} transform={`rotate(-90 10 ${at(v) + 3})`}>{v}</text>}</g>)}
+        ? <g key={v}><line x1={at(v)} x2={at(v)} y1={major ? 8 : 15} y2={RULER} />{major && <text x={at(v) + 3} y={10}>{label(v)}</text>}</g>
+        : <g key={v}><line y1={at(v)} y2={at(v)} x1={major ? 8 : 15} x2={RULER} />{major && <text x={10} y={at(v) + 3} transform={`rotate(-90 10 ${at(v) + 3})`}>{label(v)}</text>}</g>)}
       {cursor !== null && (axis === 'x' ? <line className="cursor" x1={at(cursor)} x2={at(cursor)} y1={0} y2={RULER} /> : <line className="cursor" y1={at(cursor)} y2={at(cursor)} x1={0} x2={RULER} />)}
     </svg>
   );
@@ -93,7 +97,8 @@ function Ruler({ axis, from, zoom, length, cursor }: { axis: 'x' | 'y'; from: nu
 function TextPreview({ zoom }: { zoom: number }) {
   const { t } = useT();
   const at = useStore(textTool, s => s.at), preview = useStore(textTool, s => s.preview), status = useStore(textTool, s => s.status);
-  const ref = useStore(textStore, s => `${s.refGlyph.trim() || 'ក'} = ${s.refHeight} mm`);
+  const L = useLength();
+  const ref = useStore(textStore, s => `${s.refGlyph.trim() || 'ក'} = `) + L.show(useStore(textStore, s => s.refHeight), 0);
   const d = useMemo(() => preview?.result.glyphs.map(g => pathData(g.subpaths)).join('') ?? '', [preview]);
   const k = 1 / zoom, r = preview?.result;
   return (
@@ -101,8 +106,8 @@ function TextPreview({ zoom }: { zoom: number }) {
       {r ? <>
         <path className="v-text-preview" d={d} fillRule="nonzero" strokeWidth={k} data-testid="text-preview-path" />
         <rect className="v-text-box" x={0} y={0} width={r.width} height={r.height} strokeWidth={k} strokeDasharray={`${4 * k} ${3 * k}`} />
-        <text className="v-dim" x={r.width / 2} y={-6 * k} fontSize={12 * k} textAnchor="middle" data-testid="text-preview-w">{r.width.toFixed(1)} mm</text>
-        <text className="v-dim" x={r.width + 6 * k} y={r.height / 2} fontSize={12 * k} data-testid="text-preview-h">{r.height.toFixed(1)} mm</text>
+        <text className="v-dim" x={r.width / 2} y={-6 * k} fontSize={12 * k} textAnchor="middle" data-testid="text-preview-w">{L.show(r.width)}</text>
+        <text className="v-dim" x={r.width + 6 * k} y={r.height / 2} fontSize={12 * k} data-testid="text-preview-h">{L.show(r.height)}</text>
         <text className="v-dim muted" x={0} y={r.height + 16 * k} fontSize={11 * k}>{ref}</text>
       </> : <>
         <path className="v-text-mark" d={`M${-8 * k} 0H${8 * k}M0 ${-8 * k}V${8 * k}`} strokeWidth={1.5 * k} />
@@ -123,6 +128,10 @@ const ItemView = memo(function ItemView({ item, zoom }: { item: VItem; zoom: num
 
 export function DesignCanvas() {
   const { t } = useT();
+  const L = useLength(), { unit } = L;
+  // The last measurement stays on screen until the next one or another tool; it is never part of the design.
+  const [measure, setMeasure] = useState<{ a: Point; b: Point } | null>(null);
+  const ghost = useStore(arrangeStore, s => s.ghost);
   const doc = useStore(projectStore, s => docOf(s.project));
   const tool = useStore(designStore, s => s.tool);
   const selectedRaw = useStore(designStore, s => s.selected);
@@ -207,6 +216,7 @@ export function DesignCanvas() {
     return () => window.removeEventListener('keydown', onKey, true);
   });
   useEffect(() => { if (tool !== 'polyline') cancelPolyline(); }, [tool]);
+  useEffect(() => { if (tool !== 'measure') setMeasure(null); }, [tool]);
 
   function onDown(e: RPointerEvent) {
     if (e.button === 2) return;
@@ -216,6 +226,7 @@ export function DesignCanvas() {
     (e.target as Element).setPointerCapture?.(e.pointerId);
     if (e.button === 1 || tool === 'pan') { setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, pan }); return; }
     if (tool === 'zoom') { setDrag({ kind: 'zoom', start: p, additive: e.shiftKey || e.altKey }); return; }
+    if (tool === 'measure') { const a = snap(p); setMeasure({ a, b: a }); setDrag({ kind: 'measure', start: a }); return; }
     if (tool === 'polyline') {
       const q = snap(p);
       if (poly && poly.length >= 3 && Math.hypot(q[0] - poly[0][0], q[1] - poly[0][1]) <= tol) { finishPolyline(true); return; }
@@ -296,6 +307,14 @@ export function DesignCanvas() {
         setLive({ m: null, box: { x0: Math.min(drag.start[0], p[0]), y0: Math.min(drag.start[1], p[1]), x1: Math.max(drag.start[0], p[0]), y1: Math.max(drag.start[1], p[1]) }, shape: null });
         break;
       case 'shape': setLive({ m: null, box: null, shape: draft(drag.tool, drag.start, snap(p), e.shiftKey) }); break;
+      case 'measure': {
+        const a = drag.start;
+        let b = snap(p);
+        // Shift keeps the angle to steps of 15°.
+        if (e.shiftKey) { const r = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.PI / 12, ang = Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) / k) * k; b = [a[0] + r * Math.cos(ang), a[1] + r * Math.sin(ang)]; }
+        setMeasure({ a, b });
+        break;
+      }
       case 'freehand': {
         const last = drag.pts[drag.pts.length - 1];
         if (Math.hypot(p[0] - last[0], p[1] - last[1]) * zoom > 1.5) { drag.pts.push(p); setLive({ m: null, box: null, shape: polyline(drag.pts, false) }); }
@@ -347,7 +366,7 @@ export function DesignCanvas() {
   return (
     <div className={'design-canvas' + (rulers ? ' with-rulers' : '')} data-testid="design-canvas-area">
       {rulers && <>
-        <div className="ruler-corner" aria-hidden="true">mm</div>
+        <div className="ruler-corner" aria-hidden="true">{unit}</div>
         <Ruler axis="x" from={pan.x} zoom={zoom} length={size.w} cursor={cursor?.[0] ?? null} />
         <Ruler axis="y" from={pan.y} zoom={zoom} length={size.h} cursor={cursor?.[1] ?? null} />
       </>}
@@ -387,9 +406,19 @@ export function DesignCanvas() {
               return <path key={id} className="v-selected" d={d} transform={live.m ? `matrix(${live.m.join(' ')})` : undefined} strokeWidth={1.5 / zoom} />;
             })}
             {tool === 'text' && <TextPreview zoom={zoom} />}
+            {ghost && <path className="v-ghost" d={ghost} strokeWidth={1.5 / zoom} strokeDasharray={`${5 / zoom} ${3 / zoom}`} data-testid="arrange-ghost" />}
             {live.shape && <path className="v-draft" d={pathData(live.shape)} strokeWidth={1.5 / zoom} data-testid="design-draft" />}
             {poly && <circle className="v-start" cx={poly[0][0]} cy={poly[0][1]} r={tol} strokeWidth={1.5 / zoom} />}
           </g>
+          {measure && (() => {
+            const [x0, y0] = S(measure.a[0], measure.a[1]), [x1, y1] = S(measure.b[0], measure.b[1]);
+            return (
+              <g className="v-measure" data-testid="measure-line">
+                <line x1={x0} y1={y0} x2={x1} y2={y1} />
+                <circle cx={x0} cy={y0} r={3.5} /><circle cx={x1} cy={y1} r={3.5} />
+              </g>
+            );
+          })()}
           {live.box && (() => { const [x, y] = S(live.box.x0, live.box.y0); return <rect className="v-marquee" x={x} y={y} width={(live.box.x1 - live.box.x0) * zoom} height={(live.box.y1 - live.box.y0) * zoom} />; })()}
           {box && (() => {
             const [x0, y0] = S(box.x0, box.y0), [x1, y1] = S(box.x1, box.y1);
@@ -408,6 +437,18 @@ export function DesignCanvas() {
             );
           })()}
         </svg>
+        {measure && (() => {
+          const dx = measure.b[0] - measure.a[0], dy = measure.b[1] - measure.a[1];
+          // Angles read as on paper: counter-clockwise from the right, with y up.
+          const ang = (Math.atan2(-dy, dx) * 180) / Math.PI;
+          const [x, y] = S((measure.a[0] + measure.b[0]) / 2, (measure.a[1] + measure.b[1]) / 2);
+          return (
+            <div className="measure-label" style={{ left: Math.max(4, Math.min(x + 10, size.w - 200)), top: Math.max(4, Math.min(y + 10, size.h - 60)) }} data-testid="measure-label">
+              <b>{L.show(Math.hypot(dx, dy))}</b> · {ang.toFixed(1)}°
+              <small>Δx {L.fmt(Math.abs(dx))} · Δy {L.fmt(Math.abs(dy))} {unit}</small>
+            </div>
+          );
+        })()}
         {menu && <div className="canvas-menu design-menu" style={{ left: Math.min(menu.x, size.w - 240), top: Math.min(menu.y, size.h - 380) }} data-testid="design-menu">
           <MenuList items={MENU} onDone={() => setMenu(null)} />
         </div>}

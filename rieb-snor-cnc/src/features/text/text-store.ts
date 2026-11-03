@@ -8,8 +8,9 @@ import { Store } from '../../stores/store';
 import { closeModal, go, toast } from '../../stores/ui-store';
 import { summarise, textDesign, type TextSummary } from './geometry';
 import { textToRings } from './convert';
+import { markRecent } from './font-prefs';
 import {
-  BUNDLED_FONTS, DEFAULT_FONT_ID, findLocalFonts, findSystemFonts, loadFontFile, localFontsPermission, referenceRatio, TextRenderError,
+  BUNDLED_FONTS, DEFAULT_FONT_ID, findLocalFonts, findSystemFonts, loadFontFile, localFontsPermission, referenceRatio, TextRenderError, uploadedBytes,
   type FontChoice, type TextRenderCode, type TextRenderResult
 } from './render';
 
@@ -76,6 +77,7 @@ export function textProblems(s: TextState): { text: TextProblem | null; settings
 }
 
 export function editText(part: Partial<TextDraft>): void {
+  if (part.fontId && part.fontId !== textStore.get().fontId) markRecent(part.fontId);
   textStore.patch({ ...part, error: null });
   const { text, fontId, refGlyph, refHeight, align, lineGap, tracking, join } = textStore.get();
   try { localStorage.setItem(DRAFT, JSON.stringify({ v: DRAFT_VERSION, text, fontId, refGlyph, refHeight, align, lineGap, tracking, join })); } catch { /* the draft is only a convenience */ }
@@ -117,6 +119,15 @@ export async function readLocalFonts(): Promise<void> {
     // Refused, or blocked by the browser's settings.
     textStore.patch({ localFonts: 'denied' });
   }
+}
+
+/** Takes a font loaded from a file off the list for this session. Bundled and installed fonts cannot be removed here. */
+export function removeFont(id: string): void {
+  const s = textStore.get(), f = s.fonts.find(x => x.id === id);
+  if (!f || f.source !== 'file') return;
+  uploadedBytes.delete(id);
+  textStore.patch({ fonts: s.fonts.filter(x => x.id !== id) });
+  if (s.fontId === id) editText({ fontId: DEFAULT_FONT_ID });
 }
 
 export async function addFontFile(file: File): Promise<void> {

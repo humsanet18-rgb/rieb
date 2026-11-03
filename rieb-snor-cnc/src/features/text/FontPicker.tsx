@@ -2,10 +2,14 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { useStore } from '../../stores/store';
+import { uiStore } from '../../stores/ui-store';
 import { ensureFace } from './render';
 import { addFontFile, editText, fontOf, readLocalFonts, textStore } from './text-store';
 
 const GROUPS = ['bundled', 'local', 'system', 'file'] as const;
+
+/** Font Studio: search, previews, favourites and each font's details. */
+export const openFontStudio = () => uiStore.patch({ dialog: { design: 'fonts' } });
 
 /**
  * The style that shows text in the chosen font, for the text and reference-letter boxes. Lazily loaded fonts are
@@ -28,7 +32,7 @@ export function useTextFontStyle(): CSSProperties | undefined {
  * The font list, grouped by where each font comes from, with buttons to read this computer's fonts and to load a
  * font file. `compact` is the property-bar version: the list only.
  */
-export function FontPicker({ id, testId, compact }: { id?: string; testId: string; compact?: boolean }) {
+export function FontPicker({ id, testId, compact, browse }: { id?: string; testId: string; compact?: boolean; browse?: boolean }) {
   const { t } = useT();
   const fonts = useStore(textStore, s => s.fonts), fontId = useStore(textStore, s => s.fontId);
   const input = useRef<HTMLInputElement>(null);
@@ -42,11 +46,17 @@ export function FontPicker({ id, testId, compact }: { id?: string; testId: strin
       ))}
     </select>
   );
-  if (compact) return select;
+  const studio = (
+    <button type="button" className="icon-btn" title={t('fs.open')} aria-label={t('fs.open')} onClick={openFontStudio} data-testid={`${testId}-browse`}>
+      <Icon name="font" size={18} />
+    </button>
+  );
+  if (compact) return browse ? <>{select}{studio}</> : select;
   return (
     <>
       <div className="tt-row">
         {select}
+        {studio}
         <button type="button" className="icon-btn" title={t('text.font.upload')} aria-label={t('text.font.upload')} onClick={() => input.current?.click()} data-testid={`${testId}-upload`}>
           <Icon name="upload" size={18} />
         </button>

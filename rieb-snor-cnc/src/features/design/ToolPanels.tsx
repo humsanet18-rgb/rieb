@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { LengthField, useLength } from '../../app/units';
 import { generate } from '../../app/actions';
 import { useT, type Key } from '../../app/i18n';
 import { Icon, type IconName } from '../../components/icons';
@@ -80,6 +81,7 @@ export function TextToolPanel() {
 
   const r = tool.preview?.key === key ? tool.preview.result : null;
   const fontStyle = useTextFontStyle();
+  const L = useLength();
   const err = tool.error ?? (s.error && s.error.startsWith('font') ? s.error : null);
   const editing = tool.editing && findTop(currentDoc(), tool.editing) ? tool.editing : null;
 
@@ -106,7 +108,7 @@ export function TextToolPanel() {
           <input id="tt-glyph" type="text" className="glyph-input" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" aria-invalid={problems.settings === 'glyph'}
             onChange={e => editText({ refGlyph: e.target.value })} data-testid="tt-glyph" />
         </div>
-        <NumberField label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="tt-height"
+        <LengthField label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="tt-height"
           onChange={v => { if (v !== null) editText({ refHeight: v }); }} />
       </div>
       <p className="ref-explain"><Icon name="ruler" size={16} /><span>{t('text.refHint', { glyph: s.refGlyph.trim() || 'ក', h: s.refHeight })}</span></p>
@@ -121,12 +123,12 @@ export function TextToolPanel() {
           ))}
         </div>
       </div>
-      <NumberField label={t('tt.lineGap')} value={s.lineGap} min={0} max={1000} step={1} testId="tt-linegap" onChange={v => { if (v !== null) editText({ lineGap: v }); }} />
+      <LengthField label={t('tt.lineGap')} value={s.lineGap} min={0} max={1000} step={1} testId="tt-linegap" onChange={v => { if (v !== null) editText({ lineGap: v }); }} />
 
       {r && (
         <dl className="stats tt-stats" data-testid="tt-stats">
-          <div><dt>{t('tt.stat.size')}</dt><dd data-testid="tt-size">{r.width.toFixed(1)} × {r.height.toFixed(1)} mm</dd></div>
-          <div><dt>{t('tt.stat.ref', { glyph: s.refGlyph.trim() })}</dt><dd data-testid="tt-ref">{r.refMeasured.toFixed(2)} mm</dd></div>
+          <div><dt>{t('tt.stat.size')}</dt><dd data-testid="tt-size">{L.fmt(r.width)} × {L.show(r.height)}</dd></div>
+          <div><dt>{t('tt.stat.ref', { glyph: s.refGlyph.trim() })}</dt><dd data-testid="tt-ref">{L.show(r.refMeasured, 2)}</dd></div>
           <div><dt>{t('tt.stat.lines')}</dt><dd>{r.lines}</dd></div>
         </dl>
       )}
@@ -138,7 +140,7 @@ export function TextToolPanel() {
       <details ref={advanced} className="advanced" data-testid="tt-advanced">
         <summary>{t('tt.advanced')}</summary>
         <div className="advanced-body">
-          <NumberField label={t('tt.tracking')} value={s.tracking} min={MIN_TRACKING} max={MAX_TRACKING} step={1} testId="tt-tracking" disabled={!exact}
+          <LengthField label={t('tt.tracking')} value={s.tracking} min={MIN_TRACKING} max={MAX_TRACKING} step={1} testId="tt-tracking" disabled={!exact}
             onChange={v => { if (v !== null) editText({ tracking: v }); }} tip={t('tt.trackingTip')} />
           <Check label={t('tt.join')} checked={s.join || !exact} onChange={join => editText({ join })} testId="tt-join" />
           <p className="hint small">{t(exact ? 'tt.joinHint' : 'tt.joinTraced')}</p>
@@ -198,6 +200,7 @@ export function OutputSection() {
     <Section title={t('tt.output')} icon="send" testId="props-output">
       <div className="btn-row">
         <CmdButton id="file.exportSvg" testId="prop-export-svg" label="tt.exportSvg" />
+        <CmdButton id="cnc.check" testId="design-prop-check" />
         <CmdButton id="cnc.send" primary testId="design-prop-send" label="tt.addToNesting" />
       </div>
     </Section>

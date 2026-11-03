@@ -1,0 +1,157 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useT, type Key } from '../../app/i18n';
+import { Icon } from '../../components/icons';
+import { Modal } from '../../components/modal';
+import { useStore } from '../../stores/store';
+import { uiStore } from '../../stores/ui-store';
+import { LocalFontsButton } from './FontPicker';
+import { checkKhmer, fontCategory, type FontCategory, type KhmerCheck } from './font-info';
+import { fontPrefs, toggleFavourite } from './font-prefs';
+import { canOutline } from './outline-fonts';
+import { ensureFace, type FontChoice } from './render';
+import { addFontFile, editText, removeFont, textStore } from './text-store';
+
+type Filter = 'all' | 'recent' | 'favourites' | FontCategory | 'local' | 'file';
+const FILTERS: Filter[] = ['all', 'recent', 'favourites', 'text', 'title', 'hand', 'local', 'file'];
+const SAMPLE = 'កខគឃង សួស្តី ១២៣';
+
+const close = () => uiStore.patch({ dialog: null });
+
+/** Shows its sample in the font once the row scrolls into view, so a long list does not download every font. */
+export function FontSample({ font, text, big }: { font: FontChoice; text: string; big?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [ready, setReady] = useState(!font.lazy && font.source !== 'local');
+  useEffect(() => {
+    if (ready) return;
+    const el = ref.current;
+    if (!el) return;
+    let live = true;
+    const io = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      io.disconnect();
+      ensureFace(font).then(() => { if (live) setReady(true); }, () => undefined);
+    });
+    io.observe(el);
+    return () => { live = false; io.disconnect(); };
+  }, [font, ready]);
+  return (
+    <span ref={ref} className={'fs-sample' + (big ? ' big' : '') + (ready ? '' : ' loading')} lang="km"
+      style={ready ? { fontFamily: `"${font.family}", var(--sans)`, fontWeight: font.weight } : undefined}>{text}</span>
+  );
+}
+
+function Details({ font, text, onUse }: { font: FontChoice; text: string; onUse: () => void }) {
+  const { t } = useT();
+  const fav = useStore(fontPrefs, s => s.favourites.includes(font.id));
+  const [check, setCheck] = useState<KhmerCheck | null | 'busy'>('busy');
+  useEffect(() => {
+    let live = true;
+    setCheck('busy');
+    checkKhmer(font).then(c => { if (live) setCheck(c); });
+    return () => { live = false; };
+  }, [font]);
+  const exact = canOutline(font);
+  return (
+    <section className="fs-details" aria-label={font.label} data-testid="fs-details">
+      <h3>{font.label}</h3>
+      <FontSample font={font} text={text} big />
+      <dl className="fs-meta">
+        <div><dt>{t('fs.source')}</dt><dd data-testid="fs-source">{t(`text.font.${font.source}` as Key)}</dd></div>
+        <div><dt>{t('fs.outlines')}</dt><dd className={exact ? 'ok' : 'warn'}>{t(exact ? 'tt.method.exact' : 'fs.traced')}</dd></div>
+        {font.licence && <div><dt>{t('fs.licence')}</dt><dd data-testid="fs-licence">{font.licence}</dd></div>}
+        {font.file && <div><dt>{t('fs.file')}</dt><dd className="mono">{font.file.split('/').pop()}</dd></div>}
+        <div><dt>{t('fs.khmer')}</dt><dd data-testid="fs-khmer">
+          {check === 'busy' ? '…' : check === null ? t('fs.khmer.unknown')
+            : check.missing.length ? <span className="warn">{t('fs.khmer.missing', { n: check.missing.length, total: check.total })} <span lang="km">{check.missing.join(' ')}</span></span>
+              : <span className="ok">{t('fs.khmer.ok', { total: check.total })}</span>}
+        </dd></div>
+      </dl>
+      <div className="btn-row">
+        <button type="button" className="btn primary" onClick={onUse} data-testid="fs-use"><Icon name="check" size={16} />{t('fs.use')}</button>
+        <button type="button" className={'btn' + (fav ? ' on' : '')} aria-pressed={fav} onClick={() => toggleFavourite(font.id)} data-testid="fs-fav">
+          <Icon name="star" size={16} />{t(fav ? 'fs.unfav' : 'fs.fav')}
+        </button>
+        {font.source === 'file' && (
+          <button type="button" className="btn danger" onClick={() => removeFont(font.id)} data-testid="fs-remove"><Icon name="trash" size={16} />{t('fs.remove')}</button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Font Studio and Font Manager in one window: search and narrow the fonts, see each in itself, check its Khmer
+ * letters, then use it. Favourites and recent fonts are kept on this device.
+ */
+export function FontStudio() {
+  const { t } = useT();
+  const fonts = useStore(textStore, s => s.fonts), current = useStore(textStore, s => s.fontId);
+  const typed = useStore(textStore, s => s.text.trim().split('\n')[0].slice(0, 40));
+  const prefs = useStore(fontPrefs, s => s);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [picked, setPicked] = useState(current);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const text = typed || SAMPLE;
+  const list = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const byId = new Map(fonts.map(f => [f.id, f]));
+    const base = filter === 'recent' ? prefs.recent.map(id => byId.get(id)).filter((f): f is FontChoice => !!f)
+      : filter === 'favourites' ? fonts.filter(f => prefs.favourites.includes(f.id))
+        : filter === 'local' ? fonts.filter(f => f.source === 'local' || f.source === 'system')
+          : filter === 'file' ? fonts.filter(f => f.source === 'file')
+            : filter === 'all' ? fonts : fonts.filter(f => fontCategory(f) === filter);
+    return base.filter(f => words.every(w => f.label.toLowerCase().includes(w)));
+  }, [fonts, filter, q, prefs]);
+  const font = fonts.find(f => f.id === picked) ?? fonts.find(f => f.id === current);
+  const use = (f: FontChoice | undefined) => { if (!f) return; editText({ fontId: f.id }); close(); };
+  const onKey = (e: KeyboardEvent) => {
+    const i = list.findIndex(f => f.id === picked);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (next) { setPicked(next.id); document.getElementById(`fs-${next.id}`)?.scrollIntoView({ block: 'nearest' }); }
+    } else if (e.key === 'Enter') { e.preventDefault(); use(list[Math.max(0, i)]); }
+  };
+  return (
+    <Modal size="center" wide title={t('fs.title')} subtitle={t('fs.sub', { n: fonts.length })} icon="font" testId="font-studio" onClose={close}>
+      <div className="fs">
+        <div className="fs-browse">
+          <div className="fs-search">
+            <Icon name="zoom" size={16} />
+            <input type="search" value={q} onChange={e => setQ(e.target.value)} onKeyDown={onKey} placeholder={t('fs.search')} aria-label={t('fs.search')}
+              aria-controls="fs-list" data-autofocus data-testid="fs-search" />
+          </div>
+          <div className="fs-filters" role="group" aria-label={t('fs.filter')}>
+            {FILTERS.map(f => (
+              <button key={f} type="button" className={'chip' + (filter === f ? ' on' : '')} aria-pressed={filter === f} onClick={() => setFilter(f)} data-testid={`fs-filter-${f}`}>
+                {t(`fs.f.${f}` as Key)}
+              </button>
+            ))}
+          </div>
+          <ul id="fs-list" className="fs-list" role="listbox" aria-label={t('fs.title')} data-testid="fs-list">
+            {list.map(f => (
+              <li key={f.id} id={`fs-${f.id}`} role="option" aria-selected={f.id === picked} className={(f.id === picked ? 'on' : '') + (f.id === current ? ' current' : '')}
+                onClick={() => setPicked(f.id)} onDoubleClick={() => use(f)} data-testid={`fs-font-${f.id}`}>
+                <span className="fs-name">
+                  {f.label}
+                  {prefs.favourites.includes(f.id) && <Icon name="star" size={12} />}
+                  {f.id === current && <small>{t('fs.current')}</small>}
+                </span>
+                <FontSample font={f} text={text} />
+              </li>
+            ))}
+            {!list.length && <li className="empty-note" role="presentation">{t(filter === 'recent' ? 'fs.noneRecent' : filter === 'favourites' ? 'fs.noneFav' : 'fs.none')}</li>}
+          </ul>
+          <div className="fs-add">
+            <button type="button" className="btn small" onClick={() => fileInput.current?.click()} data-testid="fs-upload"><Icon name="upload" size={16} />{t('text.font.upload')}</button>
+            <input ref={fileInput} type="file" accept=".ttf,.otf,.woff,.woff2" hidden data-testid="fs-input"
+              onChange={e => { const f = e.target.files?.[0]; if (f) void addFontFile(f).then(() => setPicked(textStore.get().fontId)); e.target.value = ''; }} />
+            <LocalFontsButton testId="fs-local" />
+          </div>
+        </div>
+        {font && <Details font={font} text={text} onUse={() => use(font)} />}
+      </div>
+    </Modal>
+  );
+}

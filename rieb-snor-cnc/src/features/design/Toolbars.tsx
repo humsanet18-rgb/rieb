@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { UnitSelect, useLength } from '../../app/units';
 import { useT, type Key } from '../../app/i18n';
 import { Icon, type IconName } from '../../components/icons';
 import { editable, findTop, selectionBBox } from '../../engines/vector-engine/document';
@@ -22,7 +23,8 @@ export const TOOL_GROUPS: { id: string; label: Key; tools: ToolDef[] }[] = [
     { id: 'move', icon: 'move', label: 'design.tool.move', keys: 'M' },
     { id: 'text', icon: 'text', label: 'tt.tool', keys: 'F8' },
     { id: 'pan', icon: 'hand', label: 'design.tool.pan', keys: 'H' },
-    { id: 'zoom', icon: 'zoom', label: 'design.tool.zoom', keys: 'Z' }
+    { id: 'zoom', icon: 'zoom', label: 'design.tool.zoom', keys: 'Z' },
+    { id: 'measure', icon: 'ruler', label: 'design.tool.measure', keys: 'U' }
   ] },
   { id: 'shapes', label: 'design.tools.shapes', tools: [
     { id: 'rect', icon: 'square', label: 'design.tool.rect', keys: 'F6' },
@@ -79,7 +81,7 @@ export function MainToolbar() {
  */
 export const TOOL_SLOTS: { id: string; label: Key; tools: DesignTool[] }[] = [
   { id: 'pick', label: 'design.tools.select', tools: ['pick', 'move'] },
-  { id: 'zoom', label: 'design.tool.zoom', tools: ['zoom', 'pan'] },
+  { id: 'zoom', label: 'design.tool.zoom', tools: ['zoom', 'pan', 'measure'] },
   { id: 'freehand', label: 'design.tools.lines', tools: ['freehand', 'line', 'polyline'] },
   { id: 'rect', label: 'design.tool.rect', tools: ['rect'] },
   { id: 'ellipse', label: 'design.tool.ellipse', tools: ['ellipse'] },
@@ -176,20 +178,24 @@ const OPTIONS: Partial<Record<DesignTool, Option[]>> = {
   grid: [{ key: 'cols', label: 'design.opt.cols', min: 1, max: 50, step: 1 }, { key: 'rows', label: 'design.opt.rows', min: 1, max: 50, step: 1 }]
 };
 const HINTS: Partial<Record<DesignTool, Key>> = {
-  pick: 'design.hint.pick', move: 'design.hint.move', text: 'tt.hint', pan: 'design.hint.pan', zoom: 'design.hint.zoom', rect: 'design.hint.shape', ellipse: 'design.hint.shape', polygon: 'design.hint.shape',
+  pick: 'design.hint.pick', move: 'design.hint.move', text: 'tt.hint', pan: 'design.hint.pan', zoom: 'design.hint.zoom', measure: 'design.hint.measure', rect: 'design.hint.shape', ellipse: 'design.hint.shape', polygon: 'design.hint.shape',
   star: 'design.hint.shape', spiral: 'design.hint.shape', grid: 'design.hint.shape', line: 'design.hint.line', polyline: 'design.hint.polyline', freehand: 'design.hint.freehand'
 };
 
 /** A number on the property bar. It changes the design once, when the operator presses Enter or leaves the box. */
-function BarNum({ label, value, onCommit, min, max, step = 1, testId, unit = 'mm' }: {
+function BarNum({ label, value, onCommit, min, max, step = 1, testId, unit = 'mm', length }: {
   label: string; value: number; onCommit: (v: number) => void; min: number; max: number; step?: number; testId: string; unit?: string;
+  /** A length: `value`, `min` and `max` are in mm and the person types in the chosen unit. */
+  length?: boolean;
 }) {
-  const shown = String(Math.round(value * 100) / 100);
+  const L = useLength(), k = length ? L.scale : 1;
+  if (length) { label = L.label(label); min /= k; max /= k; step /= k; value /= k; }
+  const shown = String(Math.round(value * 1000) / 1000);
   const [text, setText] = useState(shown);
   useEffect(() => setText(shown), [shown]);
   const commit = () => {
     const n = Number(text);
-    if (text.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) { if (n !== value) onCommit(n); } else setText(shown);
+    if (text.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) { if (n !== value) onCommit(+(n * k).toFixed(4)); } else setText(shown);
   };
   return (
     <label className="opt">
@@ -230,10 +236,10 @@ function SelectionBar({ ids }: { ids: string[] }) {
   if (!box) return null;
   return (
     <>
-      <BarNum label="X" value={box.x0} min={-100000} max={100000} testId="pb-x" onCommit={v => setSelectionBox({ x: v }, ratio)} />
-      <BarNum label="Y" value={box.y0} min={-100000} max={100000} testId="pb-y" onCommit={v => setSelectionBox({ y: v }, ratio)} />
-      <BarNum label={t('design.props.w')} value={box.x1 - box.x0} min={0.01} max={100000} testId="pb-w" unit="" onCommit={v => setSelectionBox({ w: v }, ratio)} />
-      <BarNum label={t('design.props.h')} value={box.y1 - box.y0} min={0.01} max={100000} testId="pb-h" unit="" onCommit={v => setSelectionBox({ h: v }, ratio)} />
+      <BarNum label="X" value={box.x0} min={-100000} max={100000} testId="pb-x" length onCommit={v => setSelectionBox({ x: v }, ratio)} />
+      <BarNum label="Y" value={box.y0} min={-100000} max={100000} testId="pb-y" length onCommit={v => setSelectionBox({ y: v }, ratio)} />
+      <BarNum label={t('design.props.w')} value={box.x1 - box.x0} min={0.01} max={100000} testId="pb-w" length unit="" onCommit={v => setSelectionBox({ w: v }, ratio)} />
+      <BarNum label={t('design.props.h')} value={box.y1 - box.y0} min={0.01} max={100000} testId="pb-h" length unit="" onCommit={v => setSelectionBox({ h: v }, ratio)} />
       <button type="button" className={'tb-btn' + (ratio ? ' on' : '')} aria-pressed={ratio} onClick={() => setRatio(r => !r)} title={t('design.props.ratio')} aria-label={t('design.props.ratio')} data-testid="pb-ratio">
         <Icon name={ratio ? 'lock' : 'unlock'} />
       </button>
@@ -260,15 +266,16 @@ function PageBar() {
   const gridMm = useStore(designStore, s => s.gridMm), nudge = useStore(designStore, s => s.nudge);
   return (
     <>
-      <BarNum label={t('design.page.w')} value={page.w} min={1} max={100000} testId="pb-page-w" unit="" onCommit={v => setPage(v, page.h)} />
-      <BarNum label={t('design.page.h')} value={page.h} min={1} max={100000} testId="pb-page-h" unit="" onCommit={v => setPage(page.w, v)} />
+      <label className="opt"><span>{t('units.label')}</span><UnitSelect testId="pb-unit" label={t('units.label')} /></label>
+      <BarNum label={t('design.page.w')} value={page.w} min={1} max={100000} testId="pb-page-w" length unit="" onCommit={v => setPage(v, page.h)} />
+      <BarNum label={t('design.page.h')} value={page.h} min={1} max={100000} testId="pb-page-h" length unit="" onCommit={v => setPage(page.w, v)} />
       <button type="button" className="btn small" disabled={sheetW === page.w && sheetH === page.h} onClick={pageFromSheet}
         title={t('design.page.fromSheet', { w: sheetW, h: sheetH })} data-testid="pb-page-sheet">
         <Icon name="ruler" size={16} />{t('tb.pageSheet')}
       </button>
       <Sep />
-      <BarNum label={t('design.opt.grid')} value={gridMm} min={1} max={100} testId="opt-grid" unit="" onCommit={v => { designStore.patch({ gridMm: v }); saveDesignPrefs(); }} />
-      <BarNum label={t('design.opt.nudge')} value={nudge} min={0} max={1000} testId="opt-nudge" unit="" onCommit={v => { designStore.patch({ nudge: v }); saveDesignPrefs(); }} />
+      <BarNum label={t('design.opt.grid')} value={gridMm} min={1} max={100} testId="opt-grid" length unit="" onCommit={v => { designStore.patch({ gridMm: v }); saveDesignPrefs(); }} />
+      <BarNum label={t('design.opt.nudge')} value={nudge} min={0} max={1000} testId="opt-nudge" length unit="" onCommit={v => { designStore.patch({ nudge: v }); saveDesignPrefs(); }} />
     </>
   );
 }
@@ -289,9 +296,9 @@ function TextBar() {
     <>
       <label className="opt">
         <span>{t('tt.font')}</span>
-        <FontPicker testId="pb-font" compact />
+        <FontPicker testId="pb-font" compact browse />
       </label>
-      <BarNum label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} testId="pb-height" unit="" onCommit={v => editText({ refHeight: v })} />
+      <BarNum label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} testId="pb-height" length unit="" onCommit={v => editText({ refHeight: v })} />
       <label className="opt">
         <span>{t('tt.refGlyph')}</span>
         <input type="text" className="glyph-input small" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" onChange={e => editText({ refGlyph: e.target.value })} data-testid="pb-glyph" />
@@ -303,7 +310,7 @@ function TextBar() {
           <Icon name={a === 'left' ? 'alignLeft' : a === 'right' ? 'alignRight' : 'alignCenter'} />
         </button>
       ))}
-      <BarNum label={t('tt.lineGap')} value={s.lineGap} min={0} max={1000} testId="pb-linegap" unit="" onCommit={v => editText({ lineGap: v })} />
+      <BarNum label={t('tt.lineGap')} value={s.lineGap} min={0} max={1000} testId="pb-linegap" length unit="" onCommit={v => editText({ lineGap: v })} />
       <Sep />
       <button type="button" className="btn small primary" disabled={!!problems.text || !!problems.settings || busy} onClick={() => void convertToCurves()} data-testid="pb-convert">
         <Icon name="curves" size={16} />{t('tt.convert')}

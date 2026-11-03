@@ -1,8 +1,10 @@
 import type { MachineProfile, Project } from '../types/project';
+import { projectThumb, type Thumb } from './thumbnail';
 
 const DB_NAME = 'rieb-snor-cnc', DB_VERSION = 1;
 
-export interface ProjectSummary { id: string; name: string; updatedAt: string; designs: number; sheets: number }
+/** `thumb` is absent in summaries saved before thumbnails existed. */
+export interface ProjectSummary { id: string; name: string; updatedAt: string; designs: number; sheets: number; thumb?: Thumb }
 
 export class StorageError extends Error {
   constructor(public reason: 'unavailable' | 'quota' | 'failed', cause?: unknown) {
@@ -48,8 +50,13 @@ async function tx<T>(stores: StoreName[], mode: IDBTransactionMode, work: (t: ID
 
 const summaryOf = (p: Project): ProjectSummary => ({
   id: p.id, name: p.name, updatedAt: p.updatedAt, designs: p.designs.length,
-  sheets: p.layouts.find(l => l.id === p.activeLayoutId)?.sheets.length ?? 0
+  sheets: p.layouts.find(l => l.id === p.activeLayoutId)?.sheets.length ?? 0, thumb: safeThumb(p)
 });
+
+/** A drawing problem never stops a project from saving. */
+function safeThumb(p: Project): Thumb | undefined {
+  try { return projectThumb(p); } catch { return undefined; }
+}
 
 export const saveProject = (p: Project): Promise<void> => tx(['projects', 'summaries'], 'readwrite', t => {
   t.objectStore('projects').put(p);

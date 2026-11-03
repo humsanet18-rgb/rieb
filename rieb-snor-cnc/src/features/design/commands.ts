@@ -1,11 +1,13 @@
 import { createProject, downloadProject } from '../../app/actions';
+import { openArrange } from './ArrangePanel';
+import { openCheck } from './CheckPanel';
 import { saveNow } from '../../app/TopBar';
 import type { Key } from '../../app/i18n';
 import type { IconName } from '../../components/icons';
 import { activeLayout, projectStore, redo, undo } from '../../stores/project-store';
 import { go, openModal, savePrefs, uiStore } from '../../stores/ui-store';
 import {
-  alignSelection, arrangeSelection, breakApartSelection, cleanSelection, combineSelection, copySelection, cutSelection, deleteSelection, distributeSelection,
+  alignSelection, breakApartSelection, cleanSelection, combineSelection, copySelection, cutSelection, deleteSelection, distributeSelection,
   duplicateSelection, exportSvg, fitPage, fitSelection, flipSelection, groupSelection, hasHidden, hasLocked, hasSelection, hideSelection,
   joinSelection, lockSelection, newLayer, orderSelection, pageFromSheet, paste, reverseSelection, rotateSelection, selectAll, selectCurves, selection,
   sendToProduction, separateSelection, showAll, ungroupSelection, unlockAll, zoomBy, currentDoc
@@ -115,7 +117,7 @@ export const COMMANDS: Command[] = [
   { id: 'vector.separate', label: 'design.cmd.separate', icon: 'separate', keys: 'Ctrl+Shift+K', run: separateSelection, enabled: hasPaths },
   { id: 'vector.clean', label: 'design.cmd.clean', icon: 'clean', run: cleanSelection, enabled: sel() },
 
-  { id: 'layout.arrange', label: 'design.cmd.arrange', icon: 'arrange', run: arrangeSelection, enabled: hasCurves },
+  { id: 'layout.arrange', label: 'design.cmd.arrange', icon: 'arrange', run: openArrange, enabled: hasCurves },
   { id: 'layout.align', label: 'design.cmd.alignPanel', icon: 'alignCenter', run: jump('align') },
   { id: 'layout.rows', label: 'design.cmd.rows', icon: 'rows', run: () => { setSettings(x => ({ ...x, mode: 'auto', arrange: 'rows', cut: { ...x.cut, order: 'rows' } })); nesting(); } },
   { id: 'layout.nesting', label: 'design.cmd.nestPanel', icon: 'nest', run: nesting },
@@ -129,6 +131,7 @@ export const COMMANDS: Command[] = [
   { id: 'tools.customize', label: 'design.cmd.customize', icon: 'sliders', run: dialog('customize') },
   { id: 'tools.advanced', label: 'design.cmd.advanced', icon: 'gear', run: () => { designStore.patch({ mode: designStore.get().mode === 'advanced' ? 'beginner' : 'advanced' }); saveDesignPrefs(); }, checked: () => designStore.get().mode === 'advanced' },
 
+  { id: 'cnc.check', label: 'chk.open.cmd', icon: 'check', run: openCheck, enabled: hasCurves },
   { id: 'cnc.send', label: 'design.cmd.send', icon: 'send', keys: 'Ctrl+Enter', run: () => void sendToProduction() },
   { id: 'cnc.production', label: 'design.cmd.production', icon: 'nest', run: () => go('nest') },
   { id: 'cnc.nesting', label: 'nestm.open', icon: 'nest', run: () => openModal('nest') },
@@ -164,7 +167,7 @@ export const MENUS: Menu[] = [
   { id: 'arrange', label: 'design.menu.arrange', items: ['arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight', 'arrange.alignTop', 'arrange.alignMiddle', 'arrange.alignBottom', 'arrange.centerPage', '|', 'layout.arrange', 'arrange.distributeH', 'arrange.distributeV', '|', 'arrange.front', 'arrange.back', 'arrange.forward', 'arrange.backward'] },
   { id: 'path', label: 'design.menu.path', items: ['vector.selectCurves', '|', 'vector.join', 'vector.separate', 'vector.clean', '|', 'path.combine', 'path.breakApart', 'path.reverse'] },
   { id: 'tools', label: 'design.menu.tools', items: ['file.preferences', '|', 'tools.palette', 'tools.shortcuts', 'tools.customize', '|', 'tools.advanced'] },
-  { id: 'cnc', label: 'design.menu.cnc', items: ['cnc.send', 'layout.nesting', 'layout.rows', '|', 'cnc.production', 'cnc.nesting', 'cnc.toolpath', 'cnc.machine', 'cnc.gcode', 'cnc.simulation', 'cnc.export'] },
+  { id: 'cnc', label: 'design.menu.cnc', items: ['cnc.check', 'cnc.send', 'layout.nesting', 'layout.rows', '|', 'cnc.production', 'cnc.nesting', 'cnc.toolpath', 'cnc.machine', 'cnc.gcode', 'cnc.simulation', 'cnc.export'] },
   { id: 'window', label: 'design.menu.window', items: ['window.toolbox', 'window.properties', 'window.layers', '|', 'window.home', 'window.projects', 'window.shop'] },
   { id: 'help', label: 'design.menu.help', items: ['help.guide', 'tools.shortcuts'] }
 ];

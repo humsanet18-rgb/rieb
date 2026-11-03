@@ -67,6 +67,8 @@ code { font: 12px/1.4 var(--mono); display: block; margin-top: 2px; word-break: 
 .link { background: none; border: 0; padding: 0 2px; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
 .empty-note { color: var(--ink-2); font-size: 13px; padding: 14px; text-align: center; background: var(--panel-2); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 4px; }
 .empty-note small { font-size: 12px; color: var(--ink-3); }
+/* In the properties panel the hint is one quiet line, so the job totals under it stay in view. */
+.props .empty-note { padding: 6px 10px; background: none; border: 0; text-align: left; }
 .progress-note { color: var(--ink-2); font-size: 13px; }
 
 /* ---------- controls ---------- */
@@ -175,9 +177,10 @@ textarea { resize: vertical; }
 .scrim { display: none; }
 
 /* ---------- workspace ---------- */
-.workspace { --lw: 344px; --rw: var(--rw-user, 288px); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw); grid-template-areas: "left canvas right"; position: relative; }
+.workspace { --lw: 300px; --rw: var(--rw-user, 288px); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw); grid-template-areas: "left canvas right"; position: relative; }
 .workspace.no-left { --lw: 0px; }
-.workspace.no-right { --rw: 0px; }
+.workspace.no-right, .workspace.props-idle { --rw: 0px; }
+.workspace.props-idle .side.right { display: none; }
 .workspace.no-left .side.left, .workspace.no-right .side.right { display: none; }
 .side { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--side); }
 .side.left { grid-area: left; border-right: 1px solid var(--line); }
@@ -824,7 +827,6 @@ button.stat-card:hover { border-color: var(--accent-line); }
   .rail-item { justify-content: center; padding: 6px; }
   .rail-item.on::before { left: -8px; }
   .rail-item .dot { position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; }
-  .workspace { --lw: 330px; }
   .statusbar .hide-sm, .play-note { display: none; }
   .rail.editing { width: 240px; }
   .rail.editing .rail-label, .rail.editing .rail-text { display: block; }
@@ -987,13 +989,13 @@ button.stat-card:hover { border-color: var(--accent-line); }
   .brand { padding: 4px 2px; }
   .seg-tools { padding: 0; background: none; }
 }
-/* While designing, the dock shrinks to icons so the canvas gets the width. */
+/* On every working screen the dock shrinks to icons (names in the tooltips) so the canvas gets the width. Home keeps the names. */
 @media (min-width: 900px) {
-  .app[data-section="design"] .rail:not(.editing) { width: 56px; padding: 8px 6px; align-items: stretch; }
-  .app[data-section="design"] .rail:not(.editing) :is(.rail-label, .rail-text) { display: none; }
-  .app[data-section="design"] .rail:not(.editing) .rail-item { justify-content: center; padding: 6px; }
-  .app[data-section="design"] .rail:not(.editing) .rail-item.on::before { left: -6px; }
-  .app[data-section="design"] .rail:not(.editing) .rail-item .dot { position: absolute; top: 7px; right: 6px; width: 7px; height: 7px; }
+  .app:is([data-section="design"], [data-section="import"], [data-section="nest"], [data-section="path"], [data-section="editor"]) .rail:not(.editing) { width: 56px; padding: 8px 6px; align-items: stretch; }
+  .app:is([data-section="design"], [data-section="import"], [data-section="nest"], [data-section="path"], [data-section="editor"]) .rail:not(.editing) :is(.rail-label, .rail-text) { display: none; }
+  .app:is([data-section="design"], [data-section="import"], [data-section="nest"], [data-section="path"], [data-section="editor"]) .rail:not(.editing) .rail-item { justify-content: center; padding: 6px; }
+  .app:is([data-section="design"], [data-section="import"], [data-section="nest"], [data-section="path"], [data-section="editor"]) .rail:not(.editing) .rail-item.on::before { left: -6px; }
+  .app:is([data-section="design"], [data-section="import"], [data-section="nest"], [data-section="path"], [data-section="editor"]) .rail:not(.editing) .rail-item .dot { position: absolute; top: 7px; right: 6px; width: 7px; height: 7px; }
 }
 /* Design workspace on phones: the canvas first, properties underneath, menus over everything. */
 @media (max-width: 899px) {
@@ -1128,3 +1130,74 @@ button.stat-card:hover { border-color: var(--accent-line); }
 @media (pointer: coarse) {
   .toolbox { width: 54px; }
 }
+
+/* Font Studio: the list with each font shown in itself on the left, the chosen font's details on the right. */
+.fs { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 16px; min-height: 0; height: min(68vh, 640px); }
+.fs-browse { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.fs-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel); }
+.fs-search input { border: 0; background: none; flex: 1; min-width: 0; padding: 8px 0; outline: none; }
+.fs-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft, rgb(37 99 235 / 18%)); }
+.fs-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.fs-filters .chip { border: 1px solid var(--line); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+.fs-filters .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.fs-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.fs-list li[role="option"] { display: grid; gap: 2px; padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.fs-list li[role="option"]:hover { background: var(--panel-2); }
+.fs-list li[role="option"].on { background: var(--accent-soft, rgb(37 99 235 / 12%)); box-shadow: inset 3px 0 0 var(--accent); }
+.fs-name { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.fs-name small { margin-left: auto; color: var(--accent); font-weight: 600; }
+.fs-sample { font-size: 24px; line-height: 1.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.fs-sample.loading { color: var(--ink-3); }
+.fs-sample.big { font-size: 40px; white-space: normal; padding: 8px 12px; background: var(--canvas); border-radius: var(--radius-sm); }
+.fs-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fs-details { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.fs-details h3 { margin: 0; font-size: 16px; }
+.fs-meta { display: grid; gap: 6px; margin: 0; font-size: 13px; }
+.fs-meta > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.fs-meta dt { color: var(--ink-3); }
+.fs-meta dd { margin: 0; overflow-wrap: anywhere; }
+.fs-meta .ok { color: var(--ok); }
+.fs-meta .warn { color: var(--warn); }
+@media (max-width: 760px) {
+  .fs { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .fs-list { max-height: 46vh; }
+  .fs-sample.big { font-size: 30px; }
+}
+
+/* Arrange letters: the preview outlines on the canvas, and the result line in the panel. */
+.v-ghost { fill: none; stroke: var(--accent); pointer-events: none; }
+.ar-result { display: flex; align-items: center; gap: 6px; margin: 8px 0; font-size: 13px; color: var(--ink); }
+[data-testid="arrange-panel"] .btn-row { margin-top: 10px; }
+[data-testid="arrange-panel"] .btn-row .btn { flex: 1 1 auto; }
+
+/* App settings: Options' categories on a page. */
+.settings-page > * { max-width: 1040px; width: 100%; }
+.settings-page .opts { margin: 0; padding: 14px; min-height: 420px; }
+.settings-page .opts-body > .btn-row, .settings-page .opts-body > .check { margin-top: 4px; }
+
+/* Project thumbnails (Home, Projects) and recently used fonts on Home. */
+.pthumb { flex: none; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink-3); }
+.pthumb path { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); stroke-width: 1; }
+.current-project { display: flex; align-items: center; gap: 12px; }
+.current-project .project-title { margin: 0; }
+.home-fonts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.home-fonts button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); text-align: left; }
+.home-fonts button:hover { border-color: var(--accent); }
+.home-fonts .fs-sample { font-size: 22px; line-height: 1.5; }
+.home-fonts small { color: var(--ink-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.recent-list span.pthumb, .project-open > span.pthumb { display: inline-grid; flex: none; }
+
+/* Measure tool: a line between the two points and the reading beside it. */
+.v-measure line { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 3; }
+.v-measure circle { fill: var(--panel); stroke: var(--accent); stroke-width: 1.5; }
+.measure-label { position: absolute; pointer-events: none; display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--accent); color: var(--ink); font-size: 13px; box-shadow: var(--shadow-1, 0 2px 6px rgb(0 0 0 / .15)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.measure-label small { color: var(--ink-2); font-size: 11.5px; }
+.design-wrap.tool-measure { cursor: crosshair; }
+
+/* Check before cutting. */
+.check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.check-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--radius-sm); background: var(--panel); }
+.check-row > svg { color: var(--warn); margin-top: 2px; }
+.check-row b { display: block; font-size: 13.5px; }
+.check-row small { display: block; color: var(--ink-2); font-size: 12px; line-height: 1.55; margin: 2px 0 8px; }
+[data-testid="check-panel"] > .btn-row { margin-top: 10px; }

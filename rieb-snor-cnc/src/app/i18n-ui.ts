@@ -74,7 +74,7 @@ export const uiEn = {
   'confirm.deleteProject': 'Delete project?', 'confirm.clear': 'Delete all local data?', 'confirm.remove': 'Remove', 'confirm.delete': 'Delete', 'confirm.deleteAll': 'Delete everything',
 
   'projects.sub': 'Projects are saved in this browser automatically. Export a backup to move one to another device.', 'projects.open': 'Open now', 'projects.new': 'New project',
-  'settings.sub': 'Language, appearance and the data stored on this device.', 'settings.appearance': 'Appearance', 'settings.guide': 'Show the job guide on Home',
+  'home.fonts': 'Fonts you used last', 'settings.sub': 'Language, units, fonts, sheet and machine, shortcuts, and the data stored on this device.', 'settings.appearance': 'Appearance', 'settings.guide': 'Show the job guide on Home',
 
   'text.steps': 'Text to curves steps',
   'text.step.1': 'Enter Khmer text', 'text.step.2': 'Font and reference height', 'text.step.3': 'Preview the text', 'text.step.4': 'Convert to curves',
@@ -190,7 +190,7 @@ export const uiKm: Record<UiKey, string> = {
   'confirm.deleteProject': 'លុបគម្រោង?', 'confirm.clear': 'លុបទិន្នន័យទាំងអស់ក្នុងឧបករណ៍នេះ?', 'confirm.remove': 'ដកចេញ', 'confirm.delete': 'លុប', 'confirm.deleteAll': 'លុបទាំងអស់',
 
   'projects.sub': 'គម្រោងត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកនេះដោយស្វ័យប្រវត្តិ។ នាំចេញឯកសារបម្រុងទុក ដើម្បីយកទៅឧបករណ៍ផ្សេង។', 'projects.open': 'កំពុងបើក', 'projects.new': 'គម្រោងថ្មី',
-  'settings.sub': 'ភាសា រូបរាង និងទិន្នន័យដែលរក្សាទុកក្នុងឧបករណ៍នេះ។', 'settings.appearance': 'រូបរាង', 'settings.guide': 'បង្ហាញការណែនាំការងារនៅទំព័រដើម',
+  'home.fonts': 'ពុម្ពអក្សរដែលបានប្រើចុងក្រោយ', 'settings.sub': 'ភាសា ឯកតា ពុម្ពអក្សរ សន្លឹក និងម៉ាស៊ីន ផ្លូវកាត់ និងទិន្នន័យដែលរក្សាទុកក្នុងឧបករណ៍នេះ។', 'settings.appearance': 'រូបរាង', 'settings.guide': 'បង្ហាញការណែនាំការងារនៅទំព័រដើម',
 
   'text.steps': 'ជំហានបំលែងអក្សរទៅជាខ្សែកោង',
   'text.step.1': 'វាយអក្សរខ្មែរ', 'text.step.2': 'ពុម្ពអក្សរ និងកម្ពស់យោង', 'text.step.3': 'មើលអក្សរជាមុន', 'text.step.4': 'បំលែងទៅជាខ្សែកោង',

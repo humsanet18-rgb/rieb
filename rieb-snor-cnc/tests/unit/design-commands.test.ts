@@ -37,3 +37,15 @@ describe('design command registry', () => {
     expect(key({ key: 'l' })).toBe('L');
   });
 });
+
+describe('length units', () => {
+  it('shows and reads lengths in cm while keeping mm', async () => {
+    const { lengthOf } = await import('../../src/app/units');
+    const cm = lengthOf('cm'), mm = lengthOf('mm');
+    expect(cm.scale).toBe(10);
+    expect(cm.show(120)).toBe('12.00 cm');
+    expect(mm.show(120)).toBe('120.0 mm');
+    expect(cm.label('Width (mm)')).toBe('Width (cm)');
+    expect(cm.fmt(123.45, 2)).toBe('12.345');
+  });
+});

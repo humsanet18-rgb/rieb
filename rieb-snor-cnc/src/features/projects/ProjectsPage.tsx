@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ProjectThumb } from '../../components/ProjectThumb';
 import { createProject } from '../../app/actions';
 import { tr, useT } from '../../app/i18n';
 import { Icon } from '../../components/icons';
@@ -87,7 +88,7 @@ export function ProjectsPage() {
           {list?.map(s => (
             <li key={s.id} className={s.id === currentId ? 'on' : ''}>
               <button type="button" className="project-open" onClick={() => void openProject(s.id)}>
-                <Icon name="file" size={20} />
+                <ProjectThumb thumb={s.thumb} />
                 <span>
                   <b>{s.name}</b>
                   <small>{t('open.summary', { designs: s.designs, sheets: s.sheets, date: new Date(s.updatedAt).toLocaleString(lang === 'km' ? 'km-KH' : 'en-GB') })}</small>

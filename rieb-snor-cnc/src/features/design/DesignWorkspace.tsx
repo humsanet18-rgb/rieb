@@ -1,4 +1,5 @@
 import { useEffect, type CSSProperties } from 'react';
+import { useLength } from '../../app/units';
 import { useT } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { editable, selectionBBox } from '../../engines/vector-engine/document';
@@ -54,7 +55,8 @@ export function onDesignKey(e: KeyboardEvent): void {
 
 function StatusBar() {
   const { t } = useT();
-  const cursor = useStore(designStore, s => (s.cursor ? `${s.cursor[0].toFixed(1)}, ${s.cursor[1].toFixed(1)}` : '—'));
+  const L = useLength();
+  const cursor = useStore(designStore, s => (s.cursor ? `${L.fmt(s.cursor[0])}, ${L.fmt(s.cursor[1])}` : '—'));
   const zoom = useStore(designStore, s => Math.round((s.zoom * 25.4 / 96) * 100));
   const doc = useStore(projectStore, s => docOf(s.project));
   const saveState = useStore(projectStore, s => s.saveState);
@@ -63,11 +65,11 @@ function StatusBar() {
   const layer = doc.layers.find(l => l.id === doc.activeLayerId);
   return (
     <footer className="design-status" data-testid="design-status">
-      <span title={t('design.status.cursor')}><Icon name="target" size={14} /> <span data-testid="design-cursor">{cursor}</span> mm</span>
+      <span title={t('design.status.cursor')}><Icon name="target" size={14} /> <span data-testid="design-cursor">{cursor}</span> {L.unit}</span>
       <span data-testid="design-zoom">{t('design.status.zoom', { n: zoom })}</span>
       <span data-testid="design-selection">
         {ids.length ? t('design.status.selected', { n: ids.length }) : t('design.status.nothing')}
-        {box && ` · ${(box.x1 - box.x0).toFixed(1)} × ${(box.y1 - box.y0).toFixed(1)} mm`}
+        {box && ` · ${L.fmt(box.x1 - box.x0)} × ${L.show(box.y1 - box.y0)}`}
       </span>
       <span>{t('design.status.layer', { name: layer?.name ?? '' })}</span>
       <span className="design-status-end">{t(saveState === 'saved' ? 'status.saved' : 'status.unsaved')}</span>

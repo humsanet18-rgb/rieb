@@ -2,6 +2,32 @@
 
 Run on 2026-11-01 on Windows 11 with Node 24.13, against the production build, with the Content Security Policy and service worker active. The first section is for the local build. The live checks of 2026-11-02 follow it.
 
+## 2026-11-03, evening: master redesign round 1
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Type check, strict | `npx tsc --noEmit -p .` | No errors |
+| Production build | `npm run build` | Succeeds |
+| Unit and integration | `npx vitest run` | 285 passed, 19 files |
+| Browser, Chromium | `npx playwright test --project=chromium` | 94 passed and 2 failed in the full run. The 2 were fixed, then `redesign.spec.ts` and `workspace.spec.ts` were run again: 17 of 17 passed |
+
+- **The 2 failures:** at 390 and 360 px wide, the new Settings category bar ran past the screen edge. It scrolls sideways, like the Shop tab bar, and is now marked as a scrolling strip, which is what the screen-size test allows.
+- WebKit and Firefox were not run for this round.
+- New unit tests:
+  - `arrange.test.ts`: reading order, gaps, equal height, row wrapping, drawing order, and project thumbnails.
+  - `checks.test.ts`: a dot inside an O is not an overlap; open lines and Close; tiny pieces, repeated outlines and Clean; overlapping and crossing groups and Join.
+  - A units test in `design-commands.test.ts`.
+- New browser tests:
+  - `workspace.spec.ts`:
+    - Arrange letters: preview without moving, then Apply, then one undo.
+    - Settings categories change the same settings as Options.
+    - Measure in mm and cm, adding nothing.
+    - Check before cutting: each fix, and one undo.
+  - `fonts.spec.ts`:
+    - Font Studio.
+    - cm units.
+    - Home thumbnails and recent fonts.
+
 ## 2026-11-03, later: all Khmer fonts
 
 | Check | Command | Result |

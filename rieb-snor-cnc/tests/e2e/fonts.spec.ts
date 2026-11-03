@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { goTo } from './nav';
 
 async function openTextTool(page: Page) {
   await page.goto('/');
@@ -59,4 +60,87 @@ test('fonts on this computer are read through the browser, with exact outlines',
   await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
   await page.getByTestId('tt-convert').click();
   await expect(page.getByTestId('toast')).toContainText(/Text converted/);
+});
+
+test('Font Studio: search, category, preview in the font, details, favourite, recent', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await openTextTool(page);
+  await page.getByTestId('tt-text').fill('សួស្តី');
+  await page.getByTestId('tt-font-browse').click();
+  await expect(page.getByTestId('font-studio')).toBeVisible();
+  // The current font is shown with its details and a full Khmer check.
+  await expect(page.getByTestId('fs-details')).toContainText('Rieb CNC Khmer');
+  await expect(page.getByTestId('fs-khmer')).toContainText(/All \d+ checked letters/, { timeout: 20_000 });
+  // Search narrows the list; each row shows the typed text in its own font.
+  await page.getByTestId('fs-search').fill('siemreap');
+  const row = page.getByTestId('fs-font-kh-khmerossiemreap');
+  await expect(row).toBeVisible();
+  expect(await page.getByTestId('fs-list').locator('li[role="option"]').count()).toBeLessThan(10);
+  await expect.poll(() => row.locator('.fs-sample').evaluate(el => getComputedStyle(el).fontFamily)).toContain('RC kh-khmerossiemreap');
+  await expect(row.locator('.fs-sample')).toHaveText('សួស្តី');
+  await row.click();
+  await expect(page.getByTestId('fs-licence')).toHaveText('LGPL-2.1-or-later');
+  await page.getByTestId('fs-fav').click();
+  await page.getByTestId('fs-use').click();
+  await expect(page.getByTestId('font-studio')).toHaveCount(0);
+  await expect(page.getByTestId('tt-font')).toHaveValue('kh-khmerossiemreap');
+  // Categories, favourites and recent fonts.
+  await page.getByTestId('tt-font-browse').click();
+  await page.getByTestId('fs-filter-favourites').click();
+  await expect(page.getByTestId('fs-list').locator('li[role="option"]')).toHaveCount(1);
+  await page.getByTestId('fs-filter-recent').click();
+  await expect(page.getByTestId('fs-font-kh-khmerossiemreap')).toBeVisible();
+  await page.getByTestId('fs-filter-title').click();
+  await expect(page.getByTestId('fs-font-moul-400')).toBeVisible();
+  await expect(page.getByTestId('fs-font-kh-khmerossiemreap')).toHaveCount(0);
+  // Keyboard: arrows move, Enter uses the font.
+  await page.getByTestId('fs-search').fill('koulen');
+  await page.getByTestId('fs-search').press('ArrowDown');
+  await page.getByTestId('fs-search').press('Enter');
+  await expect(page.getByTestId('tt-font')).toHaveValue(/koulen/);
+  expect(errors).toEqual([]);
+});
+
+test('lengths can be typed and read in cm; they are kept in mm', async ({ page }) => {
+  await openTextTool(page);
+  await page.getByTestId('tt-text').fill('ក');
+  await page.getByTestId('tool-pick').click();
+  await page.getByTestId('pb-unit').selectOption('cm');
+  await page.getByTestId('tool-text').click();
+  await expect(page.getByTestId('tt-height')).toHaveValue('12');
+  await page.getByTestId('tt-height').fill('15');
+  await page.getByTestId('tt-height').blur();
+  await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+  await expect(page.getByTestId('tt-ref')).toHaveText('15.000 cm');
+  await expect(page.getByTestId('pb-height')).toHaveValue('15');
+  // Back to mm: the same height, in mm.
+  await page.getByTestId('tool-pick').click();
+  await page.getByTestId('pb-unit').selectOption('mm');
+  await page.getByTestId('tool-text').click();
+  await expect(page.getByTestId('tt-height')).toHaveValue('150');
+  // The choice is remembered.
+  await page.getByTestId('tool-pick').click();
+  await page.getByTestId('pb-unit').selectOption('cm');
+  await page.reload();
+  await expect(page.getByTestId('app')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('rieb-snor.prefs') || '{}').unit)).toBe('cm');
+});
+
+test('Home shows the project in small and the fonts used last, which start the Text tool', async ({ page }) => {
+  await openTextTool(page);
+  await page.getByTestId('tt-font').selectOption('battambang-400');
+  await page.getByTestId('tt-font').selectOption('moul-400');
+  await page.getByTestId('tt-text').fill('ក');
+  await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+  await page.getByTestId('tt-convert').click();
+  await expect(page.getByTestId('toast')).toContainText(/Text converted/);
+  await goTo(page, 'home');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await expect(page.locator('.current-project [data-testid="project-thumb"] path')).toHaveAttribute('d', /^M/);
+  const fonts = page.getByTestId('home-fonts');
+  await expect(fonts.locator('button').first()).toHaveAttribute('data-testid', 'home-font-moul-400');
+  await page.getByTestId('home-font-battambang-400').click();
+  await expect(page.getByTestId('text-tool-panel')).toBeVisible();
+  await expect(page.getByTestId('tt-font')).toHaveValue('battambang-400');
 });

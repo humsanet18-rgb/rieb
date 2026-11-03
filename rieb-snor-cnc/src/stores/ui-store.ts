@@ -8,7 +8,7 @@ export type Theme = 'light' | 'dark';
 /** Workflows that open over the workspace. Only one is ever open; they never stack. */
 export type ToolModal = 'import' | 'text' | 'nest' | 'toolpath' | 'machine' | 'gcode' | 'export';
 /** The Design workspace's own windows. */
-export type DesignDialog = 'palette' | 'shortcuts' | 'customize' | 'options';
+export type DesignDialog = 'palette' | 'shortcuts' | 'customize' | 'options' | 'fonts';
 export type Dialog = 'help' | { report: string } | { tool: ToolModal } | { design: DesignDialog } | null;
 
 /** Every screen in the app. The work sections share the sheet canvas; the others are full pages. */
@@ -72,13 +72,16 @@ export interface UiState {
   pinned: string[];
   /** Width of the docked properties panel in px. */
   propsWidth: number;
+  /** The unit for lengths people type and read on the design page and in the Text tool. Values are always stored in mm. */
+  unit: LengthUnit;
 }
 
 export const SNAP_MM = 5;
 export const PROPS_WIDTH = { min: 240, max: 480, initial: 288 };
 
 const PREFS = 'rieb-snor.prefs';
-type Prefs = Partial<Pick<UiState, 'lang' | 'theme' | 'layers' | 'panels' | 'guided' | 'snap' | 'pinned' | 'propsWidth'>>;
+export type LengthUnit = 'mm' | 'cm';
+type Prefs = Partial<Pick<UiState, 'lang' | 'theme' | 'layers' | 'panels' | 'guided' | 'snap' | 'pinned' | 'propsWidth' | 'unit'>>;
 function readPrefs(): Prefs {
   try { return JSON.parse(localStorage.getItem(PREFS) || '{}'); } catch { return {}; }
 }
@@ -94,12 +97,13 @@ export const uiStore = new Store<UiState>({
   playback: { position: 0, playing: false, speed: 10 }, shopTab: 'dashboard', shopOrder: null, follow: false, flash: null,
   guided: prefs.guided === true, tool: 'pan', layersOpen: false, snap: prefs.snap === true,
   pinned: Array.isArray(prefs.pinned) ? prefs.pinned.filter(x => typeof x === 'string').slice(0, 12) : [],
-  propsWidth: typeof prefs.propsWidth === 'number' ? Math.min(PROPS_WIDTH.max, Math.max(PROPS_WIDTH.min, prefs.propsWidth)) : PROPS_WIDTH.initial
+  propsWidth: typeof prefs.propsWidth === 'number' ? Math.min(PROPS_WIDTH.max, Math.max(PROPS_WIDTH.min, prefs.propsWidth)) : PROPS_WIDTH.initial,
+  unit: prefs.unit === 'cm' ? 'cm' : 'mm'
 });
 
 export function savePrefs(): void {
-  const { lang, theme, layers, panels, guided, snap, pinned, propsWidth } = uiStore.get();
-  try { localStorage.setItem(PREFS, JSON.stringify({ lang, theme, layers, panels, guided, snap, pinned, propsWidth })); } catch { /* preferences just reset next time */ }
+  const { lang, theme, layers, panels, guided, snap, pinned, propsWidth, unit } = uiStore.get();
+  try { localStorage.setItem(PREFS, JSON.stringify({ lang, theme, layers, panels, guided, snap, pinned, propsWidth, unit })); } catch { /* preferences just reset next time */ }
 }
 
 /** Opens a screen; on narrow screens the work panel slides up so its controls are at hand. */

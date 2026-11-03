@@ -135,3 +135,29 @@ The owner asked for the tool groups and settings to be arranged like CorelDRAW a
 
   - Every setting applies at once. Each is the same setting the bars, panels and Settings page change, so there is no second copy to keep in step.
   - No new saved data was added. Old projects and preferences open unchanged.
+
+## More room for the sheet on the working screens (2026-11-03)
+
+The owner found the canvas on *Arrange and layout* too narrow. At 1920 px, the canvas had about 850 px: the dock with names took 220 px, the left panel 344 px, and a Properties panel 288 px that only said "select a piece".
+
+- **Dock.** On Designs, Arrange, Cutting path, G-code and Design, the dock shows icons only (56 px). The names stay as tooltips. Home keeps the names.
+- **Left panel.** 300 px instead of 344 px. *Cut order* appears only once there is a layout, because before that it could only say "make a layout first".
+- **Properties panel.** It steps aside while it has nothing to show: no layout and nothing selected. It comes back with the job totals after nesting, and with the piece's settings when something is selected. Hiding it by hand still works as before.
+  - Its "select a piece" hint is now one line without a box, so the job totals sit higher.
+- **Result at 1920 × 1080.** Before nesting, the canvas is about 1560 px wide. After nesting, it is about 1270 px.
+
+## Master redesign, round 1 (2026-11-03)
+
+Planned in [UX_AUDIT_2026-11.md](UX_AUDIT_2026-11.md). Each item is a real tool. Nothing was removed, and projects saved before this round open unchanged.
+
+| Area | What changed | Where |
+| --- | --- | --- |
+| Units | One preference, mm or cm, for every length people type or read in Design, the Text tool, Quick job and Options. Rulers, the status bar and the text preview follow it. Lengths are still stored in mm | `app/units.tsx`; Options → Workspace, the property bar, Settings → General |
+| Font Studio | Search, filters (recent, favourites, text, titles, handwriting, computer, uploaded), each font previewed in itself with the typed text, keyboard use, and details: source, licence, exact or traced, a 78-letter Khmer check, favourite, and remove for uploaded fonts | `text/FontStudio.tsx`; the ⋯ button beside every font list |
+| Arrange letters | A panel instead of the one-click rows. Settings: equal height, gap between letters, gap between rows, row width (or page width), alignment in the row, and order (reading order or drawing order). A dashed preview shows on the canvas before anything moves, and Apply is one undo step | `design/ArrangePanel.tsx`, `vector-engine/arrange.ts`; toolbar and Arrange menu |
+| Settings | One page with categories: General and appearance, Page and grid, Text and fonts, Sheet and machine, Toolbars and shortcuts, Storage. It uses the same fields as Design → Options, so the two can never disagree | `app/Dialogs.tsx`, `design/OptionsDialog.tsx` |
+| Home | Each project has a small drawing of its outlines, on Home and on Projects. A *Fonts you used last* panel shows each font in itself, and starts the Text tool with it | `services/thumbnail.ts`, `components/ProjectThumb.tsx`, `app/Home.tsx` |
+| Measure | A Measure tool (U), in the Zoom slot of the toolbox. Drag between two points to read the distance, angle, Δx and Δy in the chosen unit. Shift keeps the angle to 15° steps. Nothing is added to the design | `design/DesignCanvas.tsx` |
+| Check before cutting | One list for the page, as Send to production takes it: open lines, tiny pieces and repeated outlines, and groups of separate objects that overlap. Each row has **Show them** and a fix: Close, Clean or Join each group. Each fix is one undo step | `vector-engine/checks.ts`, `design/CheckPanel.tsx`; CNC menu and the Output section |
+
+Settings has no Export or Advanced category, because there are no export or advanced settings to put in them. Export choices stay in the Export window, where they are used.

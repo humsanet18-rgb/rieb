@@ -59,7 +59,8 @@ function Controls({ section }: { section: Section }): ReactNode {
     case 'nest': return <>
       <PanelCard title={t('card.arrange')} icon="nest"><NestSummary /></PanelCard>
       {layouts > 0 && <PanelCard title={t('card.layouts')} icon="layers"><LayoutTable project={project} /></PanelCard>}
-      <PanelCard title={t('card.sequence')} icon="path" testId="sequence-card"><RowList /></PanelCard>
+      {/* The cut order needs a layout; until then the card would only say so. */}
+      {layouts > 0 && <PanelCard title={t('card.sequence')} icon="path" testId="sequence-card"><RowList /></PanelCard>}
     </>;
     case 'path': return <PathPanel />;
     case 'editor': return <EditorPanel />;
@@ -67,16 +68,21 @@ function Controls({ section }: { section: Section }): ReactNode {
   }
 }
 
-/** Left: the screen's results and its workflow button. Centre: the sheet. Right: what is selected and the job totals. */
+/**
+ * Left: the screen's results and its workflow button. Centre: the sheet. Right: what is selected and the job totals.
+ * The right panel steps aside while it has nothing to show (no layout and nothing selected), so the sheet gets the width.
+ */
 export function Workspace() {
   const { t } = useT();
   const section = useStore(uiStore, s => s.section);
   const panels = useStore(uiStore, s => s.panels);
   const drawer = useStore(uiStore, s => s.drawer);
   const width = useStore(uiStore, s => s.propsWidth);
+  const noLayout = useStore(projectStore, s => !activeLayout(s.project)), selected = useStore(uiStore, s => s.selected.length);
+  const idle = noLayout && !selected;
   const next = NEXT[section], tool = toolForSection(section);
   return (
-    <div className={'workspace' + (panels.left ? '' : ' no-left') + (panels.right ? '' : ' no-right')} data-drawer={drawer ?? ''}
+    <div className={'workspace' + (panels.left ? '' : ' no-left') + (panels.right ? '' : ' no-right') + (idle ? ' props-idle' : '')} data-drawer={drawer ?? ''}
       style={{ '--rw-user': `${width}px` } as CSSProperties}>
       <aside className="side left" aria-label={t(tool.label)} data-testid="side-panel">
         <header className="side-head">
