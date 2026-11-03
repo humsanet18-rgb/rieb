@@ -13,6 +13,7 @@ export const DEFAULT_FONT_ID = 'rieb-cnc-khmer';
 /** Shipped with the app, so they work offline on every device. */
 export const BUNDLED_FONTS: FontChoice[] = [
   { id: DEFAULT_FONT_ID, family: 'Rieb CNC Khmer', weight: 400, label: 'Rieb CNC Khmer', source: 'bundled', file: 'fonts/RiebCNC-Khmer-Regular.ttf' },
+  { id: 'khmer-os-content', family: 'Khmer OS Content', weight: 400, label: 'Khmer OS Content', source: 'bundled', file: 'fonts/KhmerOS-Content.ttf' },
   { id: 'battambang-400', family: 'Battambang', weight: 400, label: 'Battambang', source: 'bundled' },
   { id: 'battambang-700', family: 'Battambang', weight: 700, label: 'Battambang Bold', source: 'bundled' },
   { id: 'moul-400', family: 'Moul', weight: 400, label: 'Moul', source: 'bundled' }
@@ -42,7 +43,8 @@ function installed(family: string, ctx: CanvasRenderingContext2D): boolean {
 export function findSystemFonts(): FontChoice[] {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return [];
-  return SYSTEM_CANDIDATES.filter(f => installed(f, ctx)).map(family => ({ id: `system-${family}`, family, weight: 400, label: family, source: 'system' }));
+  // A bundled family (now also a web font) is offered once, as the bundled one with exact outlines.
+  return SYSTEM_CANDIDATES.filter(f => !BUNDLED_FONTS.some(b => b.family === f) && installed(f, ctx)).map(family => ({ id: `system-${family}`, family, weight: 400, label: family, source: 'system' }));
 }
 
 let uploads = 0;

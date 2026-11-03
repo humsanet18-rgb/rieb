@@ -2,6 +2,27 @@
 
 Run on 2026-11-01 on Windows 11 with Node 24.13, against the production build, with the Content Security Policy and service worker active. The first section is for the local build. The live checks of 2026-11-02 follow it.
 
+## 2026-11-03: Text tool, Quick job, CorelDRAW-style workspace
+
+Local production build, Windows 11. The earlier sections below are older runs.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Type check, strict | `npx tsc --noEmit -p .` | No errors |
+| Production build | `npm run build` | Succeeds |
+| Unit and integration | `npx vitest run` | 271 passed, 16 files |
+| Browser, Chromium | `npx playwright test --project=chromium` | 87 passed (86 in the full run; the 87th passed alone after its test was fixed, see below) |
+| Browser, WebKit | `npx playwright test --project=webkit` | 84 passed, 3 failed |
+
+- **WebKit failures: these 3 tests already failed at commit 0946763.** They were run on that commit in a separate worktree and failed there too, so they are not caused by this work. Their cause is not yet known.
+  - restores the project after a reload and survives undo
+  - every enabled menu command runs without an error
+  - machine window: guarded Escape, focus kept inside and returned, verification
+- **Firefox** was not run. Its browser cannot be installed on this computer.
+- **Bug found and fixed:** pressing Enter in a property-bar number field saved the change twice, which cost two undo steps for one change. Enter now leaves the field and the change is saved once. The test checks that a single undo is enough.
+- **Test fixed:** *manual mode moves a piece by dragging* clicked at (700, 20) to leave the number fields. That point now holds a job-step button in the top bar and opened the export window. The test now leaves the field without clicking. It passed 1 of 1 after the fix, and failed 3 of 3 before it.
+- New tests: `tests/e2e/workspace.spec.ts` covers the toolbox flyouts, the property bar and the Options window. `text-tool.spec.ts` and `quick.spec.ts` cover the Text tool and the Quick job, including 6 and 7 screen sizes.
+
 ## Final build
 
 | Check | Command | Result |

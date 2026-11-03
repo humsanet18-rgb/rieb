@@ -1,0 +1,46 @@
+/** Quick job: the whole job in three steps on one screen. */
+export const quickEn = {
+  'nav.section.quick': 'Quick job',
+  'quick.hero': 'Quick job: text → foam → machine file', 'quick.heroSub': 'Three steps on one screen. Type Khmer text or import an SVG, nest it, download the TAP file.',
+  'quick.steps': 'Steps of the quick job',
+  'quick.step.text': 'Text', 'quick.step.nest': 'On the foam', 'quick.step.export': 'Machine file',
+  'quick.title.text': '1. Type the text', 'quick.title.nest': '2. Put it on the foam', 'quick.title.export': '3. Download the machine file',
+  'quick.text': 'Khmer text', 'quick.textHint': 'Enter starts a new line.',
+  'quick.height': 'Height of “{glyph}” (mm)',
+  'quick.or': 'or', 'quick.importSvg': 'Import an SVG file', 'quick.designsReady': '{n} designs are ready to nest.',
+  'quick.typeFirst': 'Type the text on the left. It appears here at its real size.',
+  'quick.sheetW': 'Foam width (mm)', 'quick.sheetH': 'Foam height (mm)', 'quick.copies': 'Copies',
+  'quick.nest': 'Nest', 'quick.nestAgain': 'Nest again', 'quick.nesting': 'Nesting…', 'quick.stop': 'Stop',
+  'quick.stale': 'Something changed since this layout. Nest again.',
+  'quick.noLayout': 'Nothing is nested yet.', 'quick.prevSheet': 'Previous sheet', 'quick.nextSheet': 'Next sheet',
+  'quick.stats': '{sheets} sheets · {pieces} pieces · {use}% of the foam used',
+  'quick.machineSettings': 'Machine settings', 'quick.length': 'Wire path {m} m',
+  'quick.downloadTap': 'Download TAP file', 'quick.downloadAll': 'Download all sheets (.zip)', 'quick.downloadSvg': 'SVG',
+  'quick.back': 'Back', 'quick.next.nest': 'Next: on the foam', 'quick.next.export': 'Next: machine file',
+  'quick.advanced': 'Full workspace', 'quick.advancedHint': 'The Design workspace with every tool: drawing, curves, layers, manual layout.',
+  'quick.preview': 'Preview',
+  'tool.select.short': 'Select', 'tool.pan.short': 'Pan'
+};
+
+export const quickKm: Record<keyof typeof quickEn, string> = {
+  'nav.section.quick': 'ការងាររហ័ស',
+  'quick.hero': 'ការងាររហ័ស៖ អក្សរ → ស្នោ → ឯកសារម៉ាស៊ីន', 'quick.heroSub': 'បីជំហាននៅលើអេក្រង់តែមួយ។ វាយអក្សរខ្មែរ ឬនាំចូល SVG រៀបលើស្នោ ហើយទាញយកឯកសារ TAP។',
+  'quick.steps': 'ជំហាននៃការងាររហ័ស',
+  'quick.step.text': 'អក្សរ', 'quick.step.nest': 'លើស្នោ', 'quick.step.export': 'ឯកសារម៉ាស៊ីន',
+  'quick.title.text': '១. វាយអក្សរ', 'quick.title.nest': '២. ដាក់លើស្នោ', 'quick.title.export': '៣. ទាញយកឯកសារម៉ាស៊ីន',
+  'quick.text': 'អក្សរខ្មែរ', 'quick.textHint': 'ចុច Enter ដើម្បីចុះបន្ទាត់។',
+  'quick.height': 'កម្ពស់ «{glyph}» (mm)',
+  'quick.or': 'ឬ', 'quick.importSvg': 'នាំចូលឯកសារ SVG', 'quick.designsReady': 'មាន {n} រូបរួចរាល់សម្រាប់រៀប។',
+  'quick.typeFirst': 'វាយអក្សរនៅខាងឆ្វេង។ វានឹងបង្ហាញនៅទីនេះតាមទំហំពិត។',
+  'quick.sheetW': 'ទទឹងស្នោ (mm)', 'quick.sheetH': 'កម្ពស់ស្នោ (mm)', 'quick.copies': 'ចំនួនច្បាប់',
+  'quick.nest': 'រៀប', 'quick.nestAgain': 'រៀបម្ដងទៀត', 'quick.nesting': 'កំពុងរៀប…', 'quick.stop': 'ឈប់',
+  'quick.stale': 'មានការប្ដូរក្រោយប្លង់នេះ។ សូមរៀបម្ដងទៀត។',
+  'quick.noLayout': 'មិនទាន់បានរៀបនៅឡើយ។', 'quick.prevSheet': 'សន្លឹកមុន', 'quick.nextSheet': 'សន្លឹកបន្ទាប់',
+  'quick.stats': '{sheets} សន្លឹក · {pieces} ដុំ · ប្រើស្នោ {use}%',
+  'quick.machineSettings': 'ការកំណត់ម៉ាស៊ីន', 'quick.length': 'ផ្លូវលួស {m} m',
+  'quick.downloadTap': 'ទាញយកឯកសារ TAP', 'quick.downloadAll': 'ទាញយកគ្រប់សន្លឹក (.zip)', 'quick.downloadSvg': 'SVG',
+  'quick.back': 'ថយក្រោយ', 'quick.next.nest': 'បន្ទាប់៖ ដាក់លើស្នោ', 'quick.next.export': 'បន្ទាប់៖ ឯកសារម៉ាស៊ីន',
+  'quick.advanced': 'កន្លែងធ្វើការពេញ', 'quick.advancedHint': 'កន្លែងរចនាដែលមានឧបករណ៍គ្រប់យ៉ាង៖ គូរ ខ្សែកោង ស្រទាប់ រៀបដោយដៃ។',
+  'quick.preview': 'មើលជាមុន',
+  'tool.select.short': 'ជ្រើស', 'tool.pan.short': 'អូសទិដ្ឋភាព'
+};

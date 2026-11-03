@@ -52,7 +52,7 @@ The Design workspace now works like CorelDRAW or Photoshop: pick a tool on the l
   - Below 1200 px only the Next action stays, and below 1024 px it is icon-only.
 - **Main toolbar** (default set): New, Open, Save, Undo, Redo, Import SVG, Text, Convert to curves, Join, Separate, Clean, Arrange, Align centre, Distribute, Fit page, Focus, Add to nesting, Export SVG, Export TAP, Settings, Help.
   - Toolbars that were saved with the old default are upgraded. Customised toolbars are left alone.
-- **Toolbox** in labelled groups:
+- **Toolbox** in labelled groups (replaced the same day by flyout slots, see *CorelDRAW-style toolbox, property bar and Options* below):
   - Design: Select, Move, Text, Import SVG, Zoom, Pan.
   - Typography: Font, Text size, Reference letter, Alignment, Line spacing, Convert to curves. Each opens the Text tool with that field focused.
   - Vector: Select curves, Join, Separate, Clean, Duplicate, Delete.
@@ -65,3 +65,73 @@ The Design workspace now works like CorelDRAW or Photoshop: pick a tool on the l
   - With Nesting: sheet, gaps, arrangement, clamps and search time (under Advanced), and Send & nest.
   - Otherwise: the Object, Style, Layers and Page tabs as before.
 - **Phones.** The panel is a bottom sheet over the canvas, and the Convert button stays visible at its foot.
+
+## Quick job and a calmer workspace (2026-11-03, after workshop feedback)
+
+The owner found the tool-based workspace complicated and asked for **Khmer OS Content** on buttons. In response:
+
+- **Interface font.** All interface text in Khmer now uses Khmer OS Content. The heavy Rieb CNC Khmer face is kept for the text-to-cut boxes and as the Text tool default. See [FONT.md](FONT.md).
+- **Quick job** (`ការងាររហ័ស`) is the big blue button on Home, and the first item in the dock. It covers the whole job in three steps on one screen.
+  - The screen has the form on the left and a large real-size preview on the right. On phones the preview sits on top.
+  - Back and Next buttons are fixed at the foot of the form.
+
+  | Step | The operator | The app |
+  | --- | --- | --- |
+  | 1. Text | Types Khmer text, sets the height of ក, alignment and font, or imports an SVG | Shows the text at its real size in mm |
+  | 2. On the foam | Can change foam size, gap, arrangement and copies | Nests by itself. If anything changes, it asks for **Nest again** before going on |
+  | 3. Machine file | Chooses the machine profile, ticks the confirmation, downloads the TAP (a ZIP when there are several sheets) or SVG | Shows the check result and wire length |
+
+  - It uses the same engines as the full workspace: HarfBuzz outlines, the nesting worker, the toolpath worker and the validation.
+  - The confirmation is still required before a TAP can be downloaded.
+  - Going back and changing the text replaces the curves; it does not add a second copy.
+  - **Full workspace** (top right) opens the Design workspace with the same curves.
+- **Decluttered full workspace.**
+  - The dock's canvas tools have short names ("Select", "Pan"); the long explanations stay in the canvas toolbar tooltips.
+  - The save text no longer squeezes the job steps. Below 1680 px only its icon shows, with the text as a tooltip.
+  - The Typography group of the toolbox appears only while the Text tool is on or text curves are selected.
+
+## CorelDRAW-style toolbox, property bar and Options (2026-11-03)
+
+The owner asked for the tool groups and settings to be arranged like CorelDRAW and Photoshop.
+
+- **Toolbox: one 48 px column of slots.** Each slot shows one tool. A small corner triangle means it holds related tools in a flyout.
+
+  | Slot | Tools in it |
+  | --- | --- |
+  | Select | Select, Move |
+  | Zoom | Zoom, Pan |
+  | Lines | Freehand, Line, Polyline |
+  | Rectangle | Rectangle |
+  | Ellipse | Ellipse |
+  | Shapes | Polygon, Star, and in Advanced mode Spiral and Grid |
+  | Text | Khmer Text |
+
+  - The flyout opens from the corner triangle, by holding the button for about half a second, by right-clicking it, or with the Right arrow key. Escape closes it.
+  - The slot then shows the tool last picked from it, as CorelDRAW does. A keyboard shortcut for a tool inside a flyout switches the slot as well.
+  - Thin lines split the slots into three groups: picking and viewing, drawing, and text.
+- **Property bar** under the toolbar. Like CorelDRAW's property bar and Photoshop's options bar, it changes with the tool and the selection.
+  - Select tool, nothing selected: page width and height, *Page = sheet*, grid and nudge.
+  - Select tool, something selected: X, Y, W, H with a lock-ratio button, then:
+    - quarter turns and mirrors;
+    - join, separate, clean, combine and break apart;
+    - align, distribute and arrange;
+    - *Edit text* for text curves;
+    - *Add to nesting*.
+  - Drawing tool: the tool's own options, such as sides or star points. Once a shape is drawn and selected, the same size and shaping fields follow them.
+  - Text tool: font, height, reference letter, alignment, line spacing and Convert. The live preview follows each change.
+  - Zoom and Pan: the zoom commands.
+  - Number fields apply on Enter or when you leave the field. Each change is one undo step.
+  - On narrow screens the bar scrolls sideways inside itself. The page does not scroll.
+  - The rotate and mirror buttons moved from the Properties panel to the bar. Typed rotation stays in the panel.
+- **Options window** (*Tools → Options*, or **Ctrl+Alt+O**). Categories on the left, settings on the right, as in CorelDRAW's Options and Photoshop's Preferences.
+
+  | Category | Settings |
+  | --- | --- |
+  | Workspace | Language, theme, Beginner/Advanced mode, show toolbox, show properties |
+  | Page and grid | Page size, *Page = sheet*, grid size, nudge, show grid, rulers, snap |
+  | Text | Default font, reference letter, height, line spacing, join pieces |
+  | Foam and machine | Foam sheet size, gap, margin. Buttons open Machine settings and the full Nesting window |
+  | Customize | Toolbar customizing, keyboard shortcuts, command palette, app Settings |
+
+  - Every setting applies at once. Each is the same setting the bars, panels and Settings page change, so there is no second copy to keep in step.
+  - No new saved data was added. Old projects and preferences open unchanged.

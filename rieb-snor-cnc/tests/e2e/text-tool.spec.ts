@@ -110,17 +110,18 @@ test('text curves can be edited again, joined, cleaned and sent to nesting', asy
   await expect(page.getByTestId('toast')).toContainText('Text curves updated');
   await expect(items(page)).toHaveCount(1);
 
-  await page.getByTestId('tool-cmd-vector.join').click();
+  // Shaping commands are on the property bar while curves are selected, as in CorelDRAW.
+  await page.getByTestId('pb-vector.join').click();
   await expect(page.getByTestId('toast')).toContainText('joined');
-  await page.getByTestId('tool-cmd-vector.clean').click();
+  await page.getByTestId('pb-vector.clean').click();
   await expect(page.getByTestId('toast')).toContainText(/Clean|Nothing to clean/);
-  await page.getByTestId('tool-cmd-vector.separate').click();
+  await page.getByTestId('pb-vector.separate').click();
   await expect(page.getByTestId('toast')).toContainText(/Separated into \d+ pieces/);
   const pieces = await items(page).count();
   expect(pieces).toBeGreaterThan(10);
 
   // The nesting panel in the Design workspace sends and nests.
-  await page.getByTestId('tool-cmd-layout.nesting').click();
+  await page.getByTestId('workflow-arrange').click();
   await expect(page.getByTestId('nesting-panel')).toBeVisible();
   await page.getByTestId('dn-nest').click();
   await expect(page.getByTestId('workflow-nest')).toHaveAttribute('data-state', 'done', { timeout: 60_000 });

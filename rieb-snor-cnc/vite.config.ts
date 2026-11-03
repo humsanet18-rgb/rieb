@@ -18,7 +18,7 @@ const contentSecurityPolicy = (): Plugin => ({
 });
 
 const PUBLIC_FILES = ['./', 'manifest.webmanifest', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'samples/block-letters.svg', 'samples/mixed-shapes.svg', 'samples/file-with-problems.svg',
-  'fonts/RiebCNC-Khmer-Regular.woff2', 'fonts/RiebCNC-Khmer-Regular.ttf'];
+  'fonts/RiebCNC-Khmer-Regular.woff2', 'fonts/RiebCNC-Khmer-Regular.ttf', 'fonts/KhmerOS-Content.woff2', 'fonts/KhmerOS-Content.ttf', 'fonts/LICENSE.txt'];
 
 /** The first visit runs before the worker controls the page, so every file is listed for install time. */
 const serviceWorker = (): Plugin => ({

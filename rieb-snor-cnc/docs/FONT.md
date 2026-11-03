@@ -52,9 +52,9 @@ On this computer the original edited font is at `C:\Users\Le221\AppData\Local\Mi
 
 ## How the app uses it
 
-- **Screen text.** An `@font-face` rule in `src/styles/app.css` loads the WOFF2 first and falls back to the TTF. It uses `font-display: swap`, and `index.html` preloads the WOFF2.
-  - The rule is limited to Khmer code points with `unicode-range`, so Latin letters and numbers keep the system font.
-  - It is first in `--sans`, the app's text font, and in the Khmer input boxes.
+- **Where it shows on screen.** Only in the boxes where the operator types the text to cut, so the letters look like what will be cut.
+  - The interface itself (buttons, menus, labels) uses **Khmer OS Content**, at the workshop's request. See below.
+  - An `@font-face` rule in `src/styles/app.css` loads the WOFF2 first and falls back to the TTF, with `font-display: swap`.
 - **Text tool.** This is the default font, with ក as the reference letter at 120 mm.
   - HarfBuzz (harfbuzzjs, already a dependency) reads the TTF, shapes the text the way the font's own Khmer rules say, and returns the real glyph outlines.
   - No pixel tracing is involved. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for fonts that are still traced.
@@ -68,3 +68,19 @@ Khmer OS NETH is Copyright 2007 Danh Hong and is released under the GNU LGPL, ve
 - The font files are published as they are, so their source is the files themselves.
 - `public/fonts/LICENSE.txt` gives the attribution and the licence terms.
 - Anyone who receives the app may extract, change and share the font under the LGPL.
+
+## Interface font: Khmer OS Content
+
+Buttons, menus and labels use Khmer OS Content (Copyright 2007 Danh Hong, LGPL 2.1 or later). It is shipped **unmodified**.
+
+| File | Size |
+| --- | --- |
+| `public/fonts/KhmerOS-Content.woff2` | 51,704 bytes |
+| `public/fonts/KhmerOS-Content.ttf` | 200,088 bytes, a byte-for-byte copy of `C:\Windows\Fonts\KhmerOScontent.ttf` |
+
+- Rebuild with `python scripts/ui-font.py` (fonttools and brotli). The script checks that the WOFF2 equals the TTF in `GSUB`, `GPOS`, `GDEF`, `cmap` and `hmtx`.
+- The `@font-face` rule tries an installed copy first (`local()`), then the bundled files.
+  - It covers Khmer code points only.
+  - It has a single weight, declared for every weight, so bold text is not faked by smearing.
+- It is preloaded and cached for offline use.
+- It is also offered in the Text tool, with exact outlines.

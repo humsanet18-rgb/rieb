@@ -133,7 +133,7 @@ export function TopBar() {
       {project && <input className="project-name" value={name} aria-label={t('project.rename')} maxLength={120} data-testid="project-name"
         onChange={e => commit(p => ({ ...p, name: e.target.value }))} />}
       {project && <span className={'save-state ' + saveState} role="status" data-testid="save-state"
-        title={saveState === 'error' ? t(saveError === 'quota' ? 'save.error.quota' : 'save.error.other') : undefined}>
+        title={saveState === 'error' ? t(saveError === 'quota' ? 'save.error.quota' : 'save.error.other') : t(saveState === 'saved' ? 'save.saved' : 'save.saving')}>
         <Icon name={saveState === 'error' ? 'warn' : saveState === 'saving' ? 'history' : 'ok'} size={15} />
         <span className="save-text">{t(saveState === 'saved' ? 'save.saved' : saveState === 'saving' ? 'save.saving' : 'save.error')}</span>
       </span>}

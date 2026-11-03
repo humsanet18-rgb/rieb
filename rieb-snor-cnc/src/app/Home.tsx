@@ -43,8 +43,13 @@ export function Home() {
 
       <section aria-labelledby="start-head">
         <h2 id="start-head" className="page-sub">{t('home.start')}</h2>
+        <button type="button" className="quick-hero" onClick={() => go('quick')} data-testid="home-quick">
+          <span className="quick-hero-icon"><Icon name="send" size={26} /></span>
+          <span className="quick-hero-text"><b>{t('quick.hero')}</b><span>{t('quick.heroSub')}</span></span>
+          <Icon name="arrowRight" size={22} />
+        </button>
         <div className="action-grid">
-          <Action icon="upload" title={t('home.importSvg')} sub={t('home.importSvg.sub')} onClick={() => openModal('import')} testId="home-import" primary />
+          <Action icon="upload" title={t('home.importSvg')} sub={t('home.importSvg.sub')} onClick={() => openModal('import')} testId="home-import" />
           <Action icon="text" title={t('home.typeText')} sub={t('home.typeText.sub')} onClick={() => { go('design'); startTextTool('text'); }} testId="home-text" />
           <Action icon="file" title={t('home.sample')} sub={t('home.sample.sub')} onClick={() => void addSample('block-letters.svg')} testId="home-sample" />
           <Action icon="open" title={t('home.open')} sub={t('home.open.sub')} onClick={() => go('projects')} testId="home-open" />

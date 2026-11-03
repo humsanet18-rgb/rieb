@@ -55,7 +55,7 @@
   - Moving keeps the text. A resize or rotation does not survive an edit, because the edit rebuilds the curves from the reference height.
 - Letter spacing is added only between whole clusters, so a consonant keeps its coeng and vowels. Kerning comes from the font.
 - Only left-to-right text is supported. Mixed Khmer and Latin works. Right-to-left scripts do not.
-- The Rieb CNC Khmer face is heavy and display-like, so long hint texts in Khmer are harder to read in it than in Battambang. It applies only to Khmer characters, not to Latin letters or numbers.
+- Khmer OS Content has one weight, so Khmer headings are not bold. Size and colour mark them instead.
 - Joining uses a Clipper union with a 0.002 mm clean-up. Separate keeps each outer outline with its own holes. It does not break a letter into strokes.
 
 ## Project storage

@@ -12,7 +12,6 @@ import {
   activateLayer, deleteLayer, docOf, newLayer, pageFromSheet, renameItem, rotateSelection, selectionToLayer, setLayer, setPage, setSelectionBox,
   skewSelection, styleSelection
 } from './actions';
-import { command } from './commands';
 import { designStore, PROPS_W, saveDesignPrefs, type PropsTab } from './design-store';
 import { uiStore } from '../../stores/ui-store';
 import { editTextItem } from './text-tool';
@@ -35,15 +34,6 @@ function NameField({ label, value, onCommit, testId }: { label: string; value: s
   );
 }
 
-function Run({ id, testId }: { id: string; testId?: string }) {
-  const { t } = useT();
-  const c = command(id)!;
-  return (
-    <button type="button" className="btn" disabled={c.enabled ? !c.enabled() : false} onClick={c.run} data-testid={testId ?? `prop-${id}`}>
-      {c.icon && <Icon name={c.icon} size={16} />}{t(c.label)}
-    </button>
-  );
-}
 
 function stats(items: VItem[]) {
   let paths = 0, nodes = 0, open = 0, closed = 0;
@@ -96,9 +86,6 @@ function ObjectTab() {
         <div className="field btn-field">
           <button type="button" className="btn" onClick={() => rotateSelection(angle)} data-testid="design-rotate-apply"><Icon name="rotate" size={16} />{t('design.props.rotate')}</button>
         </div>
-      </div>
-      <div className="btn-row">
-        <Run id="object.rotateCcw" /><Run id="object.rotateCw" /><Run id="object.flipH" /><Run id="object.flipV" />
       </div>
       <SkewFields />
       {st.open > 0 && <p className="notice warn" data-testid="design-open-note"><Icon name="warn" size={16} />{t('design.props.openNote', { n: st.open })}</p>}

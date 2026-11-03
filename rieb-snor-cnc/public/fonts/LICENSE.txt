@@ -1,3 +1,11 @@
+Khmer OS Content (KhmerOS-Content.ttf, KhmerOS-Content.woff2)
+
+Unmodified Khmer OS Content, Copyright (c) 2007 Danh Hong, http://www.khmeros.info
+GNU Lesser General Public License, version 2.1 or later (terms below).
+The WOFF2 is the same font, compressed.
+
+----------------------------------------------------------------------------------------
+
 Rieb CNC Khmer (RiebCNC-Khmer-Regular.ttf, RiebCNC-Khmer-Regular.woff2)
 
 A modified copy of Khmer OS NETH.

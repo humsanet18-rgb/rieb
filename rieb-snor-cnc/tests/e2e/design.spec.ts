@@ -35,8 +35,19 @@ async function drag(page: Page, from: [number, number], to: [number, number], op
   if (opts.shift) await page.keyboard.up('Shift');
 }
 
+/** The toolbox slot holding each tool that shares one, as in CorelDRAW's flyouts. */
+const SLOT: Record<string, string> = { move: 'pick', pan: 'zoom', line: 'freehand', polyline: 'freehand', freehand: 'freehand', star: 'polygon', spiral: 'polygon', grid: 'polygon', polygon: 'polygon' };
+
+/** Picks a tool from the toolbox, opening its flyout when another tool of the slot is showing. */
+async function useTool(page: Page, tool: string) {
+  const direct = page.getByTestId(`tool-${tool}`);
+  if (await direct.count()) { await direct.click(); return; }
+  await page.getByTestId(`toolslot-${SLOT[tool]}`).click();
+  await page.getByTestId(`flyout-tool-${tool}`).click();
+}
+
 async function draw(page: Page, tool: string, from: [number, number], to: [number, number]) {
-  await page.getByTestId(`tool-${tool}`).click();
+  await useTool(page, tool);
   await drag(page, from, to);
 }
 
@@ -81,7 +92,8 @@ test('draws shapes, edits them by number and keyboard, groups, and undoes', asyn
   await expect(page.getByTestId('design-prop-y')).toHaveValue('70');
 
   // Rotating 90° swaps width and height.
-  await page.getByTestId('prop-object.rotateCw').click();
+  // Quarter turns and mirrors are on the property bar.
+  await page.getByTestId('pb-object.rotateCw').click();
   await expect(page.getByTestId('design-prop-w')).toHaveValue('100');
   await expect(page.getByTestId('design-prop-h')).toHaveValue('200');
 
@@ -167,19 +179,19 @@ test('click, shift-click and marquee select; drag moves; handles resize', async 
 test('polyline, freehand, star and polygon options draw real paths', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
-  await page.getByTestId('tool-polygon').click();
+  await useTool(page, 'polygon');
   await setNumber(page, 'opt-sides', 8);
   await drag(page, [-250, -100], [-150, 0]);
   await expect(page.getByTestId('design-prop-kind')).toContainText('8 nodes');
 
-  await page.getByTestId('tool-star').click();
+  await useTool(page, 'star');
   await setNumber(page, 'opt-points', 7);
   await drag(page, [-120, -100], [-20, 0]);
   await expect(page.getByTestId('design-prop-kind')).toContainText('14 nodes');
 
   const box = (await page.getByTestId('design-canvas').boundingBox())!;
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-  await page.getByTestId('tool-polyline').click();
+  await useTool(page, 'polyline');
   await page.mouse.click(cx + 20, cy + 40);
   await page.mouse.click(cx + 120, cy + 40);
   await page.mouse.click(cx + 120, cy + 120);
@@ -188,7 +200,7 @@ test('polyline, freehand, star and polygon options draw real paths', async ({ pa
   await expect(page.getByTestId('design-prop-kind')).toContainText('Polyline');
   await expect(page.getByTestId('design-open-note')).toBeVisible();
 
-  await page.getByTestId('tool-freehand').click();
+  await useTool(page, 'freehand');
   await page.mouse.move(cx + 150, cy - 100);
   await page.mouse.down();
   for (let k = 1; k <= 20; k++) await page.mouse.move(cx + 150 + k * 5, cy - 100 + Math.sin(k / 3) * 30);

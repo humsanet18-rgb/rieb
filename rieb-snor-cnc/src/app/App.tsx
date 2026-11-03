@@ -3,6 +3,7 @@ import { Icon } from '../components/icons';
 import { ConfirmHost } from '../components/ui';
 import { ShopScreen } from '../features/shop/ShopScreen';
 import { DesignWorkspace } from '../features/design/DesignWorkspace';
+import { QuickJob } from '../features/quick/QuickJob';
 import { movePieces } from '../features/nesting/model';
 import { rotateSelection } from '../features/geometry/AlignTools';
 import { selectAllOnSheet } from '../features/preview/CanvasToolbar';
@@ -56,6 +57,7 @@ function Main() {
     case 'settings': return <SettingsPage />;
     case 'shop': return <ShopScreen />;
     case 'design': return <DesignWorkspace />;
+    case 'quick': return <QuickJob />;
     default: return <Workspace />;
   }
 }

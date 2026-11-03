@@ -51,7 +51,8 @@ export const COMMANDS: Command[] = [
   { id: 'file.saveAs', label: 'design.cmd.saveAs', icon: 'download', keys: 'Ctrl+Shift+S', run: downloadProject },
   { id: 'file.importSvg', label: 'design.cmd.importSvg', icon: 'upload', keys: 'Ctrl+I', run: () => document.querySelector<HTMLInputElement>('[data-testid="design-file-input"]')?.click() },
   { id: 'file.exportSvg', label: 'design.cmd.exportSvg', icon: 'download', keys: 'Ctrl+E', run: exportSvg },
-  { id: 'file.preferences', label: 'nav.section.settings', icon: 'gear', run: () => go('settings') },
+  // Options, as in CorelDRAW (Tools → Options) and Photoshop (Edit → Preferences). The app's own settings page is linked from it.
+  { id: 'file.preferences', label: 'opts.title', icon: 'gear', keys: 'Ctrl+Alt+O', run: () => uiStore.patch({ dialog: { design: 'options' } }) },
 
   { id: 'edit.undo', label: 'nav.undo', icon: 'undo', keys: 'Ctrl+Z', run: undo, enabled: () => projectStore.get().past.length > 0 },
   { id: 'edit.redo', label: 'nav.redo', icon: 'redo', keys: 'Ctrl+Y', run: redo, enabled: () => projectStore.get().future.length > 0 },
@@ -162,7 +163,7 @@ export const MENUS: Menu[] = [
   { id: 'text', label: 'design.menu.text', items: ['tool.text', 'text.convert', '|', 'text.khmer'] },
   { id: 'arrange', label: 'design.menu.arrange', items: ['arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight', 'arrange.alignTop', 'arrange.alignMiddle', 'arrange.alignBottom', 'arrange.centerPage', '|', 'layout.arrange', 'arrange.distributeH', 'arrange.distributeV', '|', 'arrange.front', 'arrange.back', 'arrange.forward', 'arrange.backward'] },
   { id: 'path', label: 'design.menu.path', items: ['vector.selectCurves', '|', 'vector.join', 'vector.separate', 'vector.clean', '|', 'path.combine', 'path.breakApart', 'path.reverse'] },
-  { id: 'tools', label: 'design.menu.tools', items: ['tools.palette', 'tools.shortcuts', 'tools.customize', '|', 'tools.advanced'] },
+  { id: 'tools', label: 'design.menu.tools', items: ['file.preferences', '|', 'tools.palette', 'tools.shortcuts', 'tools.customize', '|', 'tools.advanced'] },
   { id: 'cnc', label: 'design.menu.cnc', items: ['cnc.send', 'layout.nesting', 'layout.rows', '|', 'cnc.production', 'cnc.nesting', 'cnc.toolpath', 'cnc.machine', 'cnc.gcode', 'cnc.simulation', 'cnc.export'] },
   { id: 'window', label: 'design.menu.window', items: ['window.toolbox', 'window.properties', 'window.layers', '|', 'window.home', 'window.projects', 'window.shop'] },
   { id: 'help', label: 'design.menu.help', items: ['help.guide', 'tools.shortcuts'] }

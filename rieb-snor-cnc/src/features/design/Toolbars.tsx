@@ -1,11 +1,16 @@
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useT, type Key } from '../../app/i18n';
 import { Icon, type IconName } from '../../components/icons';
-import { useStore } from '../../stores/store';
+import { editable, findTop, selectionBBox } from '../../engines/vector-engine/document';
+import { projectStore } from '../../stores/project-store';
+import { Store, useStore } from '../../stores/store';
 import { uiStore } from '../../stores/ui-store';
+import { docOf, pageFromSheet, setPage, setSelectionBox } from './actions';
 import { command, isEnabled } from './commands';
-import { designStore, type DesignState, type DesignTool } from './design-store';
+import { designStore, saveDesignPrefs, type DesignState, type DesignTool } from './design-store';
 import { useCommandStates, visibleItems } from './MenuBar';
-import { startTextTool, type TextField } from './text-tool';
+import { convertToCurves, editTextItem, refreshPreview, startTextTool, textTool } from './text-tool';
+import { editText, inputKey, MAX_HEIGHT, MIN_HEIGHT, textProblems, textStore } from '../text/text-store';
 
 export interface ToolDef { id: DesignTool; icon: IconName; label: Key; keys: string; advanced?: boolean }
 
@@ -67,79 +72,96 @@ export function MainToolbar() {
 }
 
 /**
- * One button of the toolbox: a canvas tool, a command, or a field of the Text tool's panel.
- * Typography buttons open the Text tool with that setting focused, so each one goes straight to what it names.
+ * The toolbox, laid out like CorelDRAW's and Photoshop's: one column of slots, one per kind of tool. A slot with a small
+ * corner arrow holds related tools; press and hold it, right-click it or click the arrow to choose another. The slot then
+ * shows the tool last used from it. Commands are not here: they are on the property bar, which follows the selection.
  */
-type BoxEntry =
-  | { kind: 'tool'; id: DesignTool }
-  | { kind: 'cmd'; id: string }
-  | { kind: 'field'; field: TextField; icon: IconName; label: Key };
-
-const tool = (id: DesignTool): BoxEntry => ({ kind: 'tool', id });
-const cmd = (id: string): BoxEntry => ({ kind: 'cmd', id });
-
-export const TOOLBOX: { id: string; label: Key; entries: BoxEntry[] }[] = [
-  { id: 'design', label: 'tb.cat.design', entries: [tool('pick'), tool('move'), tool('text'), cmd('file.importSvg'), tool('zoom'), tool('pan')] },
-  { id: 'type', label: 'tb.cat.type', entries: [
-    { kind: 'field', field: 'font', icon: 'font', label: 'tt.font' },
-    { kind: 'field', field: 'height', icon: 'ruler', label: 'tt.size' },
-    { kind: 'field', field: 'glyph', icon: 'glyph', label: 'tt.refGlyph' },
-    { kind: 'field', field: 'align', icon: 'alignCenter', label: 'tt.align' },
-    { kind: 'field', field: 'spacing', icon: 'lineSpacing', label: 'tt.lineGap' },
-    cmd('text.convert')
-  ] },
-  { id: 'vector', label: 'tb.cat.vector', entries: [cmd('vector.selectCurves'), cmd('vector.join'), cmd('vector.separate'), cmd('vector.clean'), cmd('edit.duplicate'), cmd('edit.delete')] },
-  { id: 'layout', label: 'tb.cat.layout', entries: [cmd('layout.arrange'), cmd('layout.align'), cmd('arrange.distributeH'), cmd('layout.rows'), cmd('layout.nesting')] },
-  { id: 'draw', label: 'tb.cat.draw', entries: ['rect', 'ellipse', 'polygon', 'star', 'spiral', 'grid', 'line', 'polyline', 'freehand'].map(x => tool(x as DesignTool)) }
+export const TOOL_SLOTS: { id: string; label: Key; tools: DesignTool[] }[] = [
+  { id: 'pick', label: 'design.tools.select', tools: ['pick', 'move'] },
+  { id: 'zoom', label: 'design.tool.zoom', tools: ['zoom', 'pan'] },
+  { id: 'freehand', label: 'design.tools.lines', tools: ['freehand', 'line', 'polyline'] },
+  { id: 'rect', label: 'design.tool.rect', tools: ['rect'] },
+  { id: 'ellipse', label: 'design.tool.ellipse', tools: ['ellipse'] },
+  { id: 'polygon', label: 'design.tools.shapes', tools: ['polygon', 'star', 'spiral', 'grid'] },
+  { id: 'text', label: 'tt.tool', tools: ['text'] }
 ];
 
-const CMD_IDS = TOOLBOX.flatMap(g => g.entries).filter((e): e is { kind: 'cmd'; id: string } => e.kind === 'cmd').map(e => e.id);
+/** The tool each slot shows: the last one used from it. Kept for the session, like the original programs. */
+const slotStore = new Store<Record<string, DesignTool>>({});
+designStore.subscribe(() => {
+  const tool = designStore.get().tool, slot = TOOL_SLOTS.find(s => s.tools.includes(tool));
+  if (slot && slotStore.get()[slot.id] !== tool) slotStore.patch({ [slot.id]: tool });
+});
 
-/** The toolbox down the left side: design, typography, vector and layout tools, then the drawing shapes. */
-export function Toolbox() {
+function Flyout({ slot, at, onClose }: { slot: (typeof TOOL_SLOTS)[number]; at: { x: number; y: number }; onClose: () => void }) {
   const { t } = useT();
   const current = useStore(designStore, s => s.tool);
-  const panel = useStore(designStore, s => s.panel);
   const advanced = useStore(designStore, s => s.mode === 'advanced');
-  useCommandStates(CMD_IDS);
-  const button = (e: BoxEntry, k: number) => {
-    if (e.kind === 'tool') {
-      const def = TOOL_DEFS.find(x => x.id === e.id)!;
-      if (def.advanced && !advanced) return null;
-      const label = t(def.label), on = current === e.id;
-      return (
-        <button key={k} type="button" className={'tool-btn' + (on ? ' on' : '')} aria-pressed={on} title={`${label} (${def.keys})`} aria-label={label}
-          onClick={() => setTool(e.id)} data-testid={`tool-${e.id}`}>
-          <Icon name={def.icon} />
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[aria-checked="true"], button')?.focus();
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', key, true); };
+  }, [onClose]);
+  return (
+    <div ref={ref} className="tool-flyout" role="menu" aria-label={t(slot.label)} style={{ left: at.x, top: at.y }} data-testid={`flyout-${slot.id}`}>
+      {slot.tools.map(id => TOOL_DEFS.find(d => d.id === id)!).filter(d => advanced || !d.advanced).map(d => (
+        <button key={d.id} type="button" role="menuitemradio" aria-checked={current === d.id} className={current === d.id ? 'on' : ''}
+          onClick={() => { setTool(d.id); onClose(); }} data-testid={`flyout-tool-${d.id}`}>
+          <Icon name={d.icon} size={18} /><span>{t(d.label)}</span><kbd>{d.keys}</kbd>
         </button>
-      );
-    }
-    if (e.kind === 'field') {
-      const label = t(e.label);
-      return (
-        <button key={k} type="button" className="tool-btn" title={`${label} — ${t('tt.tool')}`} aria-label={label}
-          onClick={() => startTextTool(e.field)} data-testid={`tool-field-${e.field}`}>
-          <Icon name={e.icon} />
-        </button>
-      );
-    }
-    const c = command(e.id);
-    if (!c || (c.advanced && !advanced)) return null;
-    const label = t(c.label), on = c.id === 'layout.nesting' && panel === 'nesting';
-    return (
-      <button key={k} type="button" className={'tool-btn' + (on ? ' on' : '')} disabled={!isEnabled(c)} title={c.keys ? `${label} (${c.keys})` : label} aria-label={label}
-        aria-pressed={c.id === 'layout.nesting' ? on : undefined} onClick={c.run} data-testid={`tool-cmd-${c.id}`}>
-        <Icon name={c.icon ?? 'more'} />
+      ))}
+    </div>
+  );
+}
+
+function Slot({ slot }: { slot: (typeof TOOL_SLOTS)[number] }) {
+  const { t } = useT();
+  const current = useStore(designStore, s => s.tool);
+  const advanced = useStore(designStore, s => s.mode === 'advanced');
+  const remembered = useStore(slotStore, s => s[slot.id]);
+  const [open, setOpen] = useState<{ x: number; y: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const tools = slot.tools.filter(id => advanced || !TOOL_DEFS.find(d => d.id === id)!.advanced);
+  const shown = tools.includes(current) ? current : remembered && tools.includes(remembered) ? remembered : tools[0];
+  const def = TOOL_DEFS.find(d => d.id === shown)!, on = slot.tools.includes(current), more = tools.length > 1;
+  const label = t(def.label);
+  const show = () => { const r = btn.current!.getBoundingClientRect(); setOpen({ x: r.right + 4, y: r.top }); };
+  const close = useCallback(() => { setOpen(null); btn.current?.focus(); }, []);
+  return (
+    <div className="tool-slot">
+      <button ref={btn} type="button" className={'tool-btn' + (on ? ' on' : '')} aria-pressed={on} title={`${label} (${def.keys})${more ? ' — ' + t('tb.flyoutHint') : ''}`}
+        aria-label={label} aria-haspopup={more ? 'menu' : undefined} aria-expanded={more ? !!open : undefined}
+        onClick={() => setTool(shown)} onContextMenu={e => { if (more) { e.preventDefault(); show(); } }}
+        onPointerDown={() => { if (more) hold.current = setTimeout(show, 450); }} onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
+        onKeyDown={e => { if (more && (e.key === 'ArrowRight' || (e.key === 'ArrowDown' && e.altKey))) { e.preventDefault(); show(); } }}
+        data-testid={`tool-${shown}`}>
+        <Icon name={def.icon} />
       </button>
-    );
-  };
+      {more && (
+        <button type="button" className="slot-more" tabIndex={-1} aria-label={t('tb.moreTools', { name: t(slot.label) })} onClick={show} data-testid={`toolslot-${slot.id}`}>
+          <svg viewBox="0 0 6 6" aria-hidden="true"><path d="M6 0V6H0Z" /></svg>
+        </button>
+      )}
+      {open && <Flyout slot={slot} at={open} onClose={close} />}
+    </div>
+  );
+}
+
+/** The toolbox down the left side. */
+export function Toolbox() {
+  const { t } = useT();
   return (
     <div className="toolbox" role="toolbar" aria-orientation="vertical" aria-label={t('design.toolbox')} data-testid="design-toolbox">
-      {TOOLBOX.map(g => (
-        <div key={g.id} className="toolbox-group" role="group" aria-label={t(g.label)} data-testid={`toolbox-${g.id}`}>
-          <span className="toolbox-label" aria-hidden="true">{t(g.label)}</span>
-          <div className="toolbox-grid">{g.entries.map(button)}</div>
-        </div>
+      {TOOL_SLOTS.map((s, i) => (
+        <Fragment key={s.id}>
+          {(i === 2 || i === 6) && <span className="toolbox-sep" aria-hidden="true" />}
+          <Slot slot={s} />
+        </Fragment>
       ))}
     </div>
   );
@@ -157,38 +179,178 @@ const HINTS: Partial<Record<DesignTool, Key>> = {
   star: 'design.hint.shape', spiral: 'design.hint.shape', grid: 'design.hint.shape', line: 'design.hint.line', polyline: 'design.hint.polyline', freehand: 'design.hint.freehand'
 };
 
-/** The bar under the toolbar: what the current tool does and its settings. */
+/** A number on the property bar. It changes the design once, when the operator presses Enter or leaves the box. */
+function BarNum({ label, value, onCommit, min, max, step = 1, testId, unit = 'mm' }: {
+  label: string; value: number; onCommit: (v: number) => void; min: number; max: number; step?: number; testId: string; unit?: string;
+}) {
+  const shown = String(Math.round(value * 100) / 100);
+  const [text, setText] = useState(shown);
+  useEffect(() => setText(shown), [shown]);
+  const commit = () => {
+    const n = Number(text);
+    if (text.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) { if (n !== value) onCommit(n); } else setText(shown);
+  };
+  return (
+    <label className="opt">
+      <span>{label}</span>
+      <input type="number" inputMode="decimal" min={min} max={max} step={step} value={text} onChange={e => setText(e.target.value)} onBlur={commit}
+        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} data-testid={testId} />
+      {unit && <small className="opt-unit">{unit}</small>}
+    </label>
+  );
+}
+
+/** A command as an icon on the property bar. */
+function BarCmd({ id, label }: { id: string; label?: Key }) {
+  const { t } = useT();
+  const c = command(id);
+  if (!c) return null;
+  const name = t(label ?? c.label);
+  return (
+    <button type="button" className={'tb-btn' + (c.checked?.() ? ' on' : '')} disabled={!isEnabled(c)} onClick={c.run} title={c.keys ? `${name} (${c.keys})` : name} aria-label={name} data-testid={`pb-${id}`}>
+      <Icon name={c.icon ?? 'more'} />
+    </button>
+  );
+}
+
+const Sep = () => <span className="tb-sep" aria-hidden="true" />;
+
+const SELECTION_CMDS = ['object.rotateCcw', 'object.rotateCw', 'object.flipH', 'object.flipV', 'vector.join', 'vector.separate', 'vector.clean', 'path.combine',
+  'path.breakApart', 'layout.align', 'arrange.distributeH', 'layout.arrange', 'cnc.send'];
+
+/** Pick tool with something selected: where it is, how big, and what can be done to it — like CorelDRAW's property bar. */
+function SelectionBar({ ids }: { ids: string[] }) {
+  const { t } = useT();
+  const doc = useStore(projectStore, s => docOf(s.project));
+  const [ratio, setRatio] = useState(true);
+  useCommandStates(SELECTION_CMDS);
+  const box = selectionBBox(doc, ids);
+  const one = ids.length === 1 ? findTop(doc, ids[0])?.item : null;
+  if (!box) return null;
+  return (
+    <>
+      <BarNum label="X" value={box.x0} min={-100000} max={100000} testId="pb-x" onCommit={v => setSelectionBox({ x: v }, ratio)} />
+      <BarNum label="Y" value={box.y0} min={-100000} max={100000} testId="pb-y" onCommit={v => setSelectionBox({ y: v }, ratio)} />
+      <BarNum label={t('design.props.w')} value={box.x1 - box.x0} min={0.01} max={100000} testId="pb-w" unit="" onCommit={v => setSelectionBox({ w: v }, ratio)} />
+      <BarNum label={t('design.props.h')} value={box.y1 - box.y0} min={0.01} max={100000} testId="pb-h" unit="" onCommit={v => setSelectionBox({ h: v }, ratio)} />
+      <button type="button" className={'tb-btn' + (ratio ? ' on' : '')} aria-pressed={ratio} onClick={() => setRatio(r => !r)} title={t('design.props.ratio')} aria-label={t('design.props.ratio')} data-testid="pb-ratio">
+        <Icon name={ratio ? 'lock' : 'unlock'} />
+      </button>
+      <Sep />
+      <BarCmd id="object.rotateCcw" /><BarCmd id="object.rotateCw" /><BarCmd id="object.flipH" /><BarCmd id="object.flipV" />
+      <Sep />
+      <BarCmd id="vector.join" /><BarCmd id="vector.separate" /><BarCmd id="vector.clean" /><BarCmd id="path.combine" /><BarCmd id="path.breakApart" />
+      <Sep />
+      <BarCmd id="layout.align" /><BarCmd id="arrange.distributeH" /><BarCmd id="layout.arrange" />
+      <Sep />
+      {one?.type === 'path' && one.text && (
+        <button type="button" className="btn small" onClick={() => editTextItem(one.id)} data-testid="pb-edit-text"><Icon name="text" size={16} />{t('tt.editText')}</button>
+      )}
+      <button type="button" className="btn small primary" onClick={command('cnc.send')!.run} data-testid="pb-send"><Icon name="send" size={16} />{t('tt.addToNesting')}</button>
+    </>
+  );
+}
+
+/** Pick tool with nothing selected: the page and the grid, as in CorelDRAW. */
+function PageBar() {
+  const { t } = useT();
+  const page = useStore(projectStore, s => docOf(s.project).page);
+  const sheetW = useStore(projectStore, s => s.project.settings.sheetW), sheetH = useStore(projectStore, s => s.project.settings.sheetH);
+  const gridMm = useStore(designStore, s => s.gridMm), nudge = useStore(designStore, s => s.nudge);
+  return (
+    <>
+      <BarNum label={t('design.page.w')} value={page.w} min={1} max={100000} testId="pb-page-w" unit="" onCommit={v => setPage(v, page.h)} />
+      <BarNum label={t('design.page.h')} value={page.h} min={1} max={100000} testId="pb-page-h" unit="" onCommit={v => setPage(page.w, v)} />
+      <button type="button" className="btn small" disabled={sheetW === page.w && sheetH === page.h} onClick={pageFromSheet}
+        title={t('design.page.fromSheet', { w: sheetW, h: sheetH })} data-testid="pb-page-sheet">
+        <Icon name="ruler" size={16} />{t('tb.pageSheet')}
+      </button>
+      <Sep />
+      <BarNum label={t('design.opt.grid')} value={gridMm} min={1} max={100} testId="opt-grid" unit="" onCommit={v => { designStore.patch({ gridMm: v }); saveDesignPrefs(); }} />
+      <BarNum label={t('design.opt.nudge')} value={nudge} min={0} max={1000} testId="opt-nudge" unit="" onCommit={v => { designStore.patch({ nudge: v }); saveDesignPrefs(); }} />
+    </>
+  );
+}
+
+/** Text tool: the type settings on the bar, as in CorelDRAW's text property bar. The text itself is typed in the panel. */
+function TextBar() {
+  const { t } = useT();
+  const s = useStore(textStore, x => x);
+  const busy = useStore(textTool, x => x.busy);
+  const key = inputKey(s);
+  useEffect(() => {
+    const id = setTimeout(() => void refreshPreview(), 120);
+    return () => clearTimeout(id);
+  }, [key]);
+  const problems = textProblems(s);
+  return (
+    <>
+      <label className="opt">
+        <span>{t('tt.font')}</span>
+        <select value={s.fontId} onChange={e => editText({ fontId: e.target.value })} data-testid="pb-font">
+          {s.fonts.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+      </label>
+      <BarNum label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} testId="pb-height" unit="" onCommit={v => editText({ refHeight: v })} />
+      <label className="opt">
+        <span>{t('tt.refGlyph')}</span>
+        <input type="text" className="glyph-input small" value={s.refGlyph} maxLength={4} lang="km" onChange={e => editText({ refGlyph: e.target.value })} data-testid="pb-glyph" />
+      </label>
+      <Sep />
+      {(['left', 'center', 'right'] as const).map(a => (
+        <button key={a} type="button" className={'tb-btn' + (s.align === a ? ' on' : '')} aria-pressed={s.align === a} onClick={() => editText({ align: a })}
+          title={t(`text.align.${a}`)} aria-label={t(`text.align.${a}`)} data-testid={`pb-align-${a}`}>
+          <Icon name={a === 'left' ? 'alignLeft' : a === 'right' ? 'alignRight' : 'alignCenter'} />
+        </button>
+      ))}
+      <BarNum label={t('tt.lineGap')} value={s.lineGap} min={0} max={1000} testId="pb-linegap" unit="" onCommit={v => editText({ lineGap: v })} />
+      <Sep />
+      <button type="button" className="btn small primary" disabled={!!problems.text || !!problems.settings || busy} onClick={() => void convertToCurves()} data-testid="pb-convert">
+        <Icon name="curves" size={16} />{t('tt.convert')}
+      </button>
+    </>
+  );
+}
+
+const ZOOM_CMDS = ['view.zoomIn', 'view.zoomOut', 'view.zoom100', 'view.fitPage', 'view.fitSelection'];
+
+/**
+ * The property bar under the toolbar. Like CorelDRAW's, it shows what the current tool or selection needs:
+ * position, size and shaping for a selection; the page and grid with nothing selected; type settings for text;
+ * the options of a drawing tool; zoom steps for Zoom and Pan.
+ */
 export function ToolOptions() {
   const { t } = useT();
   const tool = useStore(designStore, s => s.tool);
+  const raw = useStore(designStore, s => s.selected);
+  const doc = useStore(projectStore, s => docOf(s.project));
   const values = useStore(designStore, s => `${s.sides},${s.points},${s.inner},${s.turns},${s.cols},${s.rows}`);
-  const nudge = useStore(designStore, s => s.nudge), gridMm = useStore(designStore, s => s.gridMm);
+  useCommandStates(ZOOM_CMDS);
   const def = TOOL_DEFS.find(x => x.id === tool);
   void values;
   const s = designStore.get();
+  const ids = editable(doc, raw);
   const num = (v: string, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+  const picking = tool === 'pick' || tool === 'move';
+  // As in CorelDRAW, a drawing tool keeps its own options and, once something is drawn, the object's size and shaping too.
   return (
     <div className="tool-options" data-testid="tool-options" data-scroll-strip>
       {def && <strong className="tool-name"><Icon name={def.icon} size={16} />{t(def.label)}</strong>}
-      {(OPTIONS[tool] ?? []).map(o => (
-        <label key={o.key} className="opt">
-          <span>{t(o.label)}</span>
-          <input type="number" min={o.min} max={o.max} step={o.step} value={o.pct ? Math.round(s[o.key] * 100) : s[o.key]} data-testid={`opt-${o.key}`}
-            onChange={e => { const n = num(e.target.value, o.min, o.max); if (n !== null) designStore.patch({ [o.key]: o.pct ? n / 100 : Math.round(n) }); }} />
-        </label>
-      ))}
-      {HINTS[tool] && <span className="tool-hint">{t(HINTS[tool]!)}</span>}
-      <span className="opt-spacer" />
-      <label className="opt">
-        <span>{t('design.opt.grid')}</span>
-        <input type="number" min={1} max={100} step={1} value={gridMm} data-testid="opt-grid"
-          onChange={e => { const n = num(e.target.value, 1, 100); if (n !== null) { designStore.patch({ gridMm: n }); } }} />
-      </label>
-      <label className="opt">
-        <span>{t('design.opt.nudge')}</span>
-        <input type="number" min={0} max={1000} step={1} value={nudge} data-testid="opt-nudge"
-          onChange={e => { const n = num(e.target.value, 0, 1000); if (n !== null) designStore.patch({ nudge: n }); }} />
-      </label>
+      {tool === 'text' ? <TextBar />
+        : picking ? (ids.length ? <SelectionBar ids={ids} /> : <PageBar />)
+          : tool === 'zoom' || tool === 'pan' ? ZOOM_CMDS.map(id => <BarCmd key={id} id={id} />)
+            : (
+              <>
+                {(OPTIONS[tool] ?? []).map(o => (
+                  <label key={o.key} className="opt">
+                    <span>{t(o.label)}</span>
+                    <input type="number" min={o.min} max={o.max} step={o.step} value={o.pct ? Math.round(s[o.key] * 100) : s[o.key]} data-testid={`opt-${o.key}`}
+                      onChange={e => { const n = num(e.target.value, o.min, o.max); if (n !== null) designStore.patch({ [o.key]: o.pct ? n / 100 : Math.round(n) }); }} />
+                  </label>
+                ))}
+                {ids.length ? <><span className="tb-sep" aria-hidden="true" /><SelectionBar ids={ids} /></> : HINTS[tool] && <span className="tool-hint">{t(HINTS[tool]!)}</span>}
+              </>
+            )}
     </div>
   );
 }

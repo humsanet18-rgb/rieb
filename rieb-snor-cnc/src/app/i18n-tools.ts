@@ -1,6 +1,10 @@
 /** The Text tool, the categorised toolbox, curve operations and the Design-side nesting panel. */
 export const toolsEn = {
   'tb.cat.design': 'Design', 'tb.cat.type': 'Typography', 'tb.cat.vector': 'Vector', 'tb.cat.layout': 'Layout', 'tb.cat.draw': 'Draw',
+  'tb.flyoutHint': 'hold or right-click for more tools', 'tb.moreTools': 'More {name} tools', 'tb.pageSheet': 'Page = foam sheet',
+  'opts.title': 'Options', 'opts.cat.workspace': 'Workspace', 'opts.cat.page': 'Page and grid', 'opts.cat.text': 'Text', 'opts.cat.production': 'Foam and machine',
+  'opts.cat.customize': 'Customize', 'opts.textNote': 'These are the Text tool’s settings for the next text. Text already converted keeps its own.',
+  'opts.margin': 'Sheet margin (mm)', 'opts.appSettings': 'App settings, storage and backup',
 
   'tt.tool': 'Text tool', 'tt.text': 'Text', 'tt.font': 'Font', 'tt.size': 'Text size', 'tt.height': 'Reference height (mm)',
   'tt.refGlyph': 'Reference letter', 'tt.align': 'Alignment', 'tt.lineGap': 'Line spacing (mm)',
@@ -45,6 +49,10 @@ export const toolsEn = {
 
 export const toolsKm: Record<keyof typeof toolsEn, string> = {
   'tb.cat.design': 'រចនា', 'tb.cat.type': 'អក្សរ', 'tb.cat.vector': 'ខ្សែកោង', 'tb.cat.layout': 'រៀបចំ', 'tb.cat.draw': 'គូរ',
+  'tb.flyoutHint': 'ចុចសង្កត់ ឬចុចខាងស្ដាំ ដើម្បីមើលឧបករណ៍ផ្សេងទៀត', 'tb.moreTools': 'ឧបករណ៍{name}ផ្សេងទៀត', 'tb.pageSheet': 'ទំព័រ = សន្លឹកស្នោ',
+  'opts.title': 'ជម្រើស', 'opts.cat.workspace': 'ផ្ទៃធ្វើការ', 'opts.cat.page': 'ទំព័រ និងក្រឡា', 'opts.cat.text': 'អក្សរ', 'opts.cat.production': 'ស្នោ និងម៉ាស៊ីន',
+  'opts.cat.customize': 'កែតម្រូវ', 'opts.textNote': 'ទាំងនេះជាការកំណត់របស់ឧបករណ៍អក្សរ សម្រាប់អក្សរបន្ទាប់។ អក្សរដែលបានបំលែងរួច រក្សាការកំណត់របស់វាដដែល។',
+  'opts.margin': 'គែមសន្លឹក (mm)', 'opts.appSettings': 'ការកំណត់កម្មវិធី ការផ្ទុក និងការបម្រុងទុក',
 
   'tt.tool': 'ឧបករណ៍អក្សរ', 'tt.text': 'អក្សរ', 'tt.font': 'ពុម្ពអក្សរ', 'tt.size': 'ទំហំអក្សរ', 'tt.height': 'កម្ពស់យោង (mm)',
   'tt.refGlyph': 'តួអក្សរយោង', 'tt.align': 'តម្រឹម', 'tt.lineGap': 'គម្លាតបន្ទាត់ (mm)',

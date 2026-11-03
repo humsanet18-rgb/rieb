@@ -1,6 +1,15 @@
 /* ---------- fonts ---------- */
-/* Rieb CNC Khmer: the workshop's own Khmer face (renamed Khmer OS NETH, LGPL 2.1), shipped in public/fonts and cached for offline use.
-   It covers Khmer only here, so Latin text and numbers keep the system UI font. */
+/* Khmer OS Content (Danh Hong, LGPL 2.1): the interface font for Khmer, on buttons, menus and labels. The installed copy is used
+   when there is one, else the bundled file. It has one weight, so it serves every weight rather than being smeared into a fake bold.
+   It covers Khmer only, so Latin text and numbers keep the system UI font. */
+@font-face {
+  font-family: "Khmer OS Content";
+  src: local("Khmer OS Content"), local("KhmerOScontent"), url("/fonts/KhmerOS-Content.woff2") format("woff2"), url("/fonts/KhmerOS-Content.ttf") format("truetype");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
+}
+/* Rieb CNC Khmer: the workshop's own cutting face (renamed Khmer OS NETH, LGPL 2.1). Used where the operator types the text to cut,
+   so it looks like the letters that will be cut, and as the Text tool's default. */
 @font-face {
   font-family: "Rieb CNC Khmer";
   src: url("/fonts/RiebCNC-Khmer-Regular.woff2") format("woff2"), url("/fonts/RiebCNC-Khmer-Regular.ttf") format("truetype");
@@ -21,7 +30,7 @@
   --shadow: 0 12px 32px rgb(16 24 40 / 18%);
   --radius: 10px; --radius-sm: 7px;
   --top-h: 52px; --bnav-h: 0px;
-  --sans: "Rieb CNC Khmer", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, Battambang, "Khmer UI", "Khmer OS", "Noto Sans Khmer", sans-serif;
+  --sans: "Khmer OS Content", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, Battambang, "Khmer UI", "Khmer OS", "Noto Sans Khmer", sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   color-scheme: light;
 }
@@ -701,8 +710,6 @@ button.stat-card:hover { border-color: var(--accent-line); }
 .toolbox { display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
 .toolbox-group { display: flex; flex-direction: column; gap: 2px; }
 .toolbox-group + .toolbox-group { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
-.toolbox-label { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); padding: 0 2px 2px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.toolbox-grid { display: grid; grid-template-columns: repeat(2, 38px); gap: 2px; }
 .tool-btn:disabled { opacity: .4; }
 .tool-btn { width: 38px; height: 38px; }
 .tool-btn.on { background: var(--accent); color: var(--accent-ink); }
@@ -825,6 +832,7 @@ button.stat-card:hover { border-color: var(--accent-line); }
 }
 /* Six steps with names need a wide bar; below that the numbers stay, the names are in the tooltips. */
 @media (max-width: 1679px) {
+  .app:not([data-section="quick"]) .save-text { display: none; }
   .wf-name { display: none; }
   .workflow button { padding: 0 6px; }
   .workflow li + li::before { width: 8px; }
@@ -898,7 +906,8 @@ button.stat-card:hover { border-color: var(--accent-line); }
   .layers { position: static; }
   .layer-menu { right: 6px; top: 100%; max-height: 60dvh; overflow-y: auto; }
   .statusbar { gap: 10px; padding: 2px 10px; }
-  .sb.cursor, .hide-sm, .play-note { display: none; }
+  /* `.statusbar button.sb` sets a display, so the button needs the same weight to stay hidden here. */
+  .sb.cursor, .hide-sm, .statusbar button.sb.hide-sm, .play-note { display: none; }
   .playback { padding: 2px 6px; }
 
   .page { padding: 18px 16px 32px; gap: 18px; }
@@ -995,8 +1004,6 @@ button.stat-card:hover { border-color: var(--accent-line); }
   .menu-pop, .menubar-entry:nth-last-child(-n+3) .menu-pop { position: fixed; top: auto; left: 8px; right: 8px; min-width: 0; max-height: 60dvh; }
   .tool-hint { display: none; }
   .design-status > span:nth-child(4) { display: none; }
-  .toolbox-grid { grid-template-columns: 38px; }
-  .toolbox-label { max-width: 40px; font-size: 9px; }
 }
 @media (max-width: 599px) {
   .customize-cols { grid-template-columns: minmax(0, 1fr); }
@@ -1004,13 +1011,119 @@ button.stat-card:hover { border-color: var(--accent-line); }
 }
 @media (pointer: coarse) {
   .tb-btn, .tool-btn { width: 44px; height: 44px; }
-  .toolbox-grid { grid-template-columns: repeat(2, 44px); }
   .menubar-entry > button { height: 40px; }
-}
-@media (pointer: coarse) and (max-width: 899px) {
-  .toolbox-grid { grid-template-columns: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flash, .toast, .flash-section { animation: none; }
   .bar i, .action-card, .piece path { transition: none; }
+}
+
+/* ---------- Quick job: three steps on one screen ---------- */
+.app[data-section="quick"] :is(.workflow, .next-action) { display: none; }
+@media (min-width: 900px) {
+  .app[data-section="quick"] .rail { display: none; }
+  .app[data-section="quick"] .shell { grid-template-columns: minmax(0, 1fr); }
+}
+.btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn.ghost:hover:not(:disabled) { background: var(--panel-3); color: var(--ink); border-color: transparent; }
+.btn.big { min-height: 46px; font-size: 15px; padding: 8px 20px; }
+.quick { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+.quick-head { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.quick-steps { list-style: none; margin: 0 auto; padding: 0; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.quick-steps li { display: flex; align-items: center; min-width: 0; }
+.quick-steps li + li::before { content: ""; width: 36px; height: 2px; background: var(--line-strong); margin: 0 6px; border-radius: 1px; }
+.quick-steps li.done + li::before { background: var(--ok); }
+.quick-steps button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px 4px 6px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ink-2); font-size: 14px; min-width: 0; }
+.quick-steps button:hover { background: var(--panel-2); color: var(--ink); }
+.quick-steps .on button { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 600; }
+.qs-num { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--panel-3); font-weight: 700; font-size: 13px; flex: none; }
+.quick-steps .on .qs-num { background: var(--accent); color: var(--accent-ink); }
+.quick-steps .done .qs-num { background: var(--ok-soft); color: var(--ok); }
+.qs-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quick-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); }
+.quick-form { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+.quick-title { margin: 0; padding: 18px 20px 4px; font-size: 19px; font-weight: 700; }
+.quick-fields { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.quick-foot { display: flex; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel); }
+.quick-foot .btn.primary { flex: 1; }
+.quick-input { font-size: 24px; min-height: 110px; resize: vertical; }
+.quick-or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 13px; }
+.quick-or::before, .quick-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.quick-or .btn { flex: none; }
+.quick-designs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.quick-designs li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; background: var(--panel-2); border-radius: var(--radius-sm); }
+.q-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.quick-view { min-width: 0; min-height: 0; display: flex; padding: 20px; background: var(--canvas); }
+.quick-figure { flex: 1; min-width: 0; min-height: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.quick-figure > svg { flex: 1; min-height: 0; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.quick-figure figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; font-size: 14px; color: var(--ink-2); }
+.quick-figure figcaption b { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+.q-glyphs { fill: var(--accent); fill-opacity: .85; stroke: var(--accent); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.q-pager { display: inline-flex; align-items: center; gap: 4px; }
+.quick-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--ink-3); text-align: center; font-size: 15px; padding: 20px; }
+.quick-hero { width: 100%; display: flex; align-items: center; gap: 16px; padding: 18px 20px; margin-bottom: 14px; text-align: left; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: var(--radius); box-shadow: var(--shadow-1); }
+.quick-hero:hover { filter: brightness(1.07); }
+.quick-hero-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 18%); flex: none; }
+.quick-hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.quick-hero-text b { font-size: 17px; }
+.quick-hero-text span { font-size: 13.5px; opacity: .9; }
+@media (max-width: 899px) {
+  .quick-head { padding: 6px 10px; gap: 6px; }
+  .quick-head .btn.ghost span { display: none; }
+  .quick-steps { margin: 0; flex: 1; justify-content: space-between; }
+  .quick-steps li { flex: 1 1 0; }
+  .quick-steps li + li::before { width: auto; flex: 0 1 18px; margin: 0 4px; }
+  .quick-steps button { padding: 4px 6px 4px 4px; gap: 6px; font-size: 13px; }
+  .quick-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(150px, 34%) minmax(0, 1fr); }
+  .quick-view { order: -1; padding: 10px; }
+  .quick-form { border-right: 0; border-top: 1px solid var(--line); }
+  .quick-title { padding: 12px 16px 2px; font-size: 17px; }
+  .quick-fields { padding: 10px 16px 16px; }
+  .quick-foot { padding: 10px 16px; }
+  .quick-figure figcaption { font-size: 13px; gap: 4px 12px; }
+}
+@media (max-width: 420px) {
+  .qs-name { display: none; }
+  .quick-steps .on .qs-name { display: inline; }
+}
+
+/* ---------- CorelDRAW/Photoshop-style toolbox, property bar and Options ---------- */
+.toolbox { width: 48px; align-items: center; padding: 6px 4px; gap: 3px; }
+.toolbox-sep { width: 28px; height: 1px; background: var(--line); margin: 4px 0; flex: none; }
+.tool-slot { position: relative; flex: none; }
+.slot-more { position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px; padding: 0; border: 0; background: transparent; display: grid; place-items: end; cursor: pointer; }
+.slot-more svg { width: 6px; height: 6px; fill: var(--ink-3); }
+.tool-btn.on + .slot-more svg { fill: var(--accent-ink); }
+.tool-flyout { position: fixed; z-index: 60; min-width: 200px; padding: 4px; display: flex; flex-direction: column; gap: 1px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+.tool-flyout button { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); text-align: left; font-size: 13.5px; }
+.tool-flyout button:hover, .tool-flyout button:focus-visible { background: var(--panel-3); }
+.tool-flyout button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tool-flyout span { flex: 1; }
+.tool-flyout kbd { font-size: 11px; color: var(--ink-3); font-family: inherit; }
+.tool-options { gap: 8px; }
+.tool-options .tool-name { padding-right: 6px; margin-right: 2px; border-right: 1px solid var(--line); font-weight: 600; }
+.tool-options .opt { gap: 4px; font-size: 12.5px; }
+.tool-options .opt-unit { color: var(--ink-3); font-size: 11px; }
+.tool-options select { min-height: 28px; padding: 1px 6px; max-width: 170px; width: auto; }
+.tool-options .tb-btn { width: 30px; height: 30px; }
+.tool-options .tb-sep { height: 20px; }
+.glyph-input.small { width: 44px; min-height: 28px; padding: 1px 4px; font-size: 15px; }
+.btn.small { min-height: 28px; padding: 2px 10px; font-size: 12.5px; white-space: nowrap; flex: none; }
+.opts { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 0; min-height: 360px; margin: -4px; }
+.opts-cats { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 4px 0; border-right: 1px solid var(--line); }
+.opts-cats button { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-2); text-align: left; font-size: 13.5px; }
+.opts-cats button:hover { background: var(--panel-2); color: var(--ink); }
+.opts-cats button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.opts-body { padding: 4px 4px 4px 18px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.opts-head { margin: 0; font-size: 15px; }
+.opts .checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.opts-links { display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+@media (max-width: 599px) {
+  .opts { grid-template-columns: minmax(0, 1fr); }
+  .opts-cats { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 6px; }
+  .opts-cats button { flex: none; white-space: nowrap; }
+  .opts-body { padding: 10px 0 0; }
+}
+@media (pointer: coarse) {
+  .toolbox { width: 54px; }
 }

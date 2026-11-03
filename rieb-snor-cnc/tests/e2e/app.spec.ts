@@ -264,7 +264,8 @@ test('manual mode moves a piece by dragging and undo restores it', async ({ page
   await page.mouse.move(at.x + 40, at.y, { steps: 5 });
   await page.mouse.up();
   await expect.poll(async () => +(await page.getByTestId('piece-x').inputValue())).toBeGreaterThan(before);
-  await page.locator('body').click({ position: { x: 700, y: 20 } });
+  // Leave the number fields so the shortcut reaches the app (the top bar has buttons now, so no clicking there).
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Control+z');
   await expect.poll(async () => +(await page.getByTestId('piece-x').inputValue())).toBeCloseTo(before, 1);
 });
