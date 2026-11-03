@@ -47,8 +47,10 @@
 
 ## Khmer Text tool
 
-- Exact outlines come only from font files the app can read: the built-in Rieb CNC Khmer and uploaded .ttf or .otf files.
-  - Installed system fonts and .woff or .woff2 uploads are still traced from the screen. The panel says so, and the result is approximate.
+- Exact outlines come only from font files the app can read: the bundled fonts (Rieb CNC Khmer, Khmer OS Content and 98 openly licensed Khmer fonts), fonts read from the computer with **Use all fonts on this computer**, and uploaded .ttf or .otf files.
+  - Reading the computer's fonts works only in Chrome and Edge on a desktop computer, and the browser asks once for permission. Other browsers and phones offer installed fonts by name only; those, and .woff or .woff2 uploads, are traced from the screen. The panel says so, and the result is approximate.
+  - Fonts with no licence, "All rights reserved", "free for home use only" or Microsoft licences are not bundled, because the app is a public website. They can be used on the computer they are installed on, as above. See [FONT.md](FONT.md).
+  - A bundled font is downloaded the first time it is chosen (about 50–900 kB). It works offline after that, not before.
   - On a 40 mm test the trace stayed within 0.5 mm of the true outline, with the area within 2 %.
 - The Text tool keeps the settings each text was made from, so it can be edited again.
   - Join, Separate and Clean make ordinary curves, so **Edit text** is no longer offered on the result.

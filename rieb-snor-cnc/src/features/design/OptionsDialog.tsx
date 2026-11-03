@@ -7,6 +7,7 @@ import { projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
 import { go, openModal, savePrefs, uiStore } from '../../stores/ui-store';
 import { setSettings } from '../nesting/SheetPanel';
+import { FontPicker, useTextFontStyle } from '../text/FontPicker';
 import { editText, MAX_HEIGHT, MIN_HEIGHT, textStore } from '../text/text-store';
 import { docOf, pageFromSheet, setPage } from './actions';
 import { designStore, saveDesignPrefs, type DesignState } from './design-store';
@@ -67,12 +68,16 @@ function Page() {
 function Text() {
   const { t } = useT();
   const s = useStore(textStore, x => x);
+  const fontStyle = useTextFontStyle();
   return (
     <div className="fields">
-      <SelectField label={t('tt.font')} value={s.fontId} testId="opts-font" onChange={fontId => editText({ fontId })} options={s.fonts.map(f => ({ value: f.id, label: f.label }))} />
+      <div className="field wide">
+        <label htmlFor="opts-font">{t('tt.font')}</label>
+        <FontPicker id="opts-font" testId="opts-font" />
+      </div>
       <div className="field">
         <label htmlFor="opts-glyph">{t('tt.refGlyph')}</label>
-        <input id="opts-glyph" type="text" className="glyph-input" value={s.refGlyph} maxLength={4} lang="km" onChange={e => editText({ refGlyph: e.target.value })} data-testid="opts-glyph" />
+        <input id="opts-glyph" type="text" className="glyph-input" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" onChange={e => editText({ refGlyph: e.target.value })} data-testid="opts-glyph" />
       </div>
       <NumberField label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} testId="opts-height" onChange={v => v !== null && editText({ refHeight: v })} />
       <NumberField label={t('tt.lineGap')} value={s.lineGap} min={0} max={1000} testId="opts-linegap" onChange={v => v !== null && editText({ lineGap: v })} />

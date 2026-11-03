@@ -8,7 +8,10 @@ import { Store } from '../../stores/store';
 import { closeModal, go, toast } from '../../stores/ui-store';
 import { summarise, textDesign, type TextSummary } from './geometry';
 import { textToRings } from './convert';
-import { BUNDLED_FONTS, DEFAULT_FONT_ID, findSystemFonts, loadFontFile, referenceRatio, TextRenderError, type FontChoice, type TextRenderCode, type TextRenderResult } from './render';
+import {
+  BUNDLED_FONTS, DEFAULT_FONT_ID, findLocalFonts, findSystemFonts, loadFontFile, localFontsPermission, referenceRatio, TextRenderError,
+  type FontChoice, type TextRenderCode, type TextRenderResult
+} from './render';
 
 export const MAX_CHARS = 300, MIN_HEIGHT = 5, MAX_HEIGHT = 1000, MIN_TRACKING = -50, MAX_TRACKING = 500;
 
@@ -23,6 +26,8 @@ export interface TextDraft {
 export interface TextState extends TextDraft {
   fonts: FontChoice[];
   fontsScanned: boolean;
+  /** Reading this computer's fonts through the browser: not offered, not asked yet, being read, done, or refused. */
+  localFonts: 'unsupported' | 'ask' | 'loading' | 'done' | 'denied';
   /** Each step is done for one set of inputs; changing the text or settings re-opens it. */
   previewKey: string | null;
   acceptedKey: string | null;
@@ -47,14 +52,14 @@ const draft = readDraft();
 export const textStore = new Store<TextState>({
   text: typeof draft.text === 'string' ? draft.text.slice(0, MAX_CHARS) : '',
   fontId: draft.v !== DRAFT_VERSION ? DEFAULT_FONT_ID
-    : typeof draft.fontId === 'string' && draft.fontId.startsWith('system-') ? draft.fontId : BUNDLED_FONTS.some(f => f.id === draft.fontId) ? draft.fontId! : DEFAULT_FONT_ID,
+    : typeof draft.fontId === 'string' && /^(system|local)-/.test(draft.fontId) ? draft.fontId : BUNDLED_FONTS.some(f => f.id === draft.fontId) ? draft.fontId! : DEFAULT_FONT_ID,
   refGlyph: typeof draft.refGlyph === 'string' && draft.refGlyph.trim() ? draft.refGlyph : 'ក',
   refHeight: typeof draft.refHeight === 'number' && draft.refHeight >= MIN_HEIGHT && draft.refHeight <= MAX_HEIGHT ? draft.refHeight : 120,
   align: draft.align === 'left' || draft.align === 'right' ? draft.align : 'center',
   lineGap: typeof draft.lineGap === 'number' && draft.lineGap >= 0 ? draft.lineGap : 20,
   tracking: typeof draft.tracking === 'number' && draft.tracking >= MIN_TRACKING && draft.tracking <= MAX_TRACKING ? draft.tracking : 0,
   join: draft.join !== false,
-  fonts: BUNDLED_FONTS, fontsScanned: false,
+  fonts: BUNDLED_FONTS, fontsScanned: false, localFonts: 'unsupported',
   previewKey: null, acceptedKey: null, addedKey: null, result: null, busy: null, error: null, errorDetail: '', ratio: null
 });
 
@@ -76,11 +81,42 @@ export function editText(part: Partial<TextDraft>): void {
   try { localStorage.setItem(DRAFT, JSON.stringify({ v: DRAFT_VERSION, text, fontId, refGlyph, refHeight, align, lineGap, tracking, join })); } catch { /* the draft is only a convenience */ }
 }
 
+/** Bundled, then this computer's fonts (exact when read through the browser, else by name), then loaded files. */
+function setFonts(system: FontChoice[], local: FontChoice[]): void {
+  // A font read from the computer replaces the same font offered by name only.
+  const named = system.filter(f => !local.some(l => l.label === f.label || l.label.startsWith(`${f.label} `)));
+  const uploaded = textStore.get().fonts.filter(f => f.source === 'file');
+  textStore.patch({ fonts: [...BUNDLED_FONTS, ...local, ...named, ...uploaded] });
+}
+
+let system: FontChoice[] = [];
+
 export function scanFonts(): void {
   if (textStore.get().fontsScanned) return;
-  const found = findSystemFonts(), uploaded = textStore.get().fonts.filter(f => f.source === 'file');
-  textStore.patch({ fonts: [...BUNDLED_FONTS, ...found, ...uploaded], fontsScanned: true });
-  if (!fontOf(textStore.get())) editText({ fontId: DEFAULT_FONT_ID });
+  system = findSystemFonts();
+  textStore.patch({ fontsScanned: true });
+  setFonts(system, []);
+  void (async () => {
+    const state = await localFontsPermission();
+    textStore.patch({ localFonts: state === 'unsupported' ? 'unsupported' : state === 'denied' ? 'denied' : 'ask' });
+    // Allowed before: list them straight away, so a font chosen last time is found again.
+    if (state === 'granted') await readLocalFonts();
+    if (!fontOf(textStore.get())) editText({ fontId: DEFAULT_FONT_ID });
+  })();
+}
+
+/** Reads the Khmer fonts installed on this computer. The browser asks the person the first time; call it from a click. */
+export async function readLocalFonts(): Promise<void> {
+  if (textStore.get().localFonts === 'loading') return;
+  textStore.patch({ localFonts: 'loading' });
+  try {
+    const local = await findLocalFonts();
+    setFonts(system, local);
+    textStore.patch({ localFonts: 'done' });
+  } catch {
+    // Refused, or blocked by the browser's settings.
+    textStore.patch({ localFonts: 'denied' });
+  }
 }
 
 export async function addFontFile(file: File): Promise<void> {

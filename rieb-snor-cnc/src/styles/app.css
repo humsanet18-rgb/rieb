@@ -774,6 +774,7 @@ button.stat-card:hover { border-color: var(--accent-line); }
 .tt-panel .tt-input { min-height: 80px; resize: vertical; font-size: 20px; line-height: 1.7; }
 .tt-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .tt-row > select { flex: 1; min-width: 0; }
+.font-local { margin-top: 6px; align-self: flex-start; }
 .tt-panel .segmented label { min-height: 36px; }
 .tt-method { display: flex; gap: 5px; align-items: flex-start; font-size: 12px; line-height: 1.5; }
 .tt-method.ok { color: var(--ok); }

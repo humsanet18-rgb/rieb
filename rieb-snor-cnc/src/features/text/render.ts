@@ -1,22 +1,28 @@
 import { inkBounds, outlines } from '../../engines/text-engine/trace';
+import catalog from './font-catalog.json';
 import type { Polygon } from '../../types/geometry';
 import { scaleOutlines } from './geometry';
 
 export interface FontChoice {
-  id: string; family: string; weight: number; label: string; source: 'bundled' | 'system' | 'file';
+  /** `local`: read from this computer's own font files through the browser (Chrome and Edge on desktop). */
+  id: string; family: string; weight: number; label: string; source: 'bundled' | 'local' | 'system' | 'file';
   /** A TrueType or OpenType file the outline engine can read. Fonts without one are traced from the browser's rendering. */
   file?: string;
+  /** Added to the page when first chosen, rather than by the stylesheet, so the many bundled fonts cost nothing until used. */
+  lazy?: boolean;
 }
 
 export const DEFAULT_FONT_ID = 'rieb-cnc-khmer';
 
-/** Shipped with the app, so they work offline on every device. */
+/**
+ * Shipped with the app, so they work on every device. The first two are loaded by the stylesheet; the rest are the
+ * openly licensed Khmer fonts copied by scripts/bundle-fonts.py, each under its own family name so it never mixes
+ * with an installed font of the same name.
+ */
 export const BUNDLED_FONTS: FontChoice[] = [
   { id: DEFAULT_FONT_ID, family: 'Rieb CNC Khmer', weight: 400, label: 'Rieb CNC Khmer', source: 'bundled', file: 'fonts/RiebCNC-Khmer-Regular.ttf' },
   { id: 'khmer-os-content', family: 'Khmer OS Content', weight: 400, label: 'Khmer OS Content', source: 'bundled', file: 'fonts/KhmerOS-Content.ttf' },
-  { id: 'battambang-400', family: 'Battambang', weight: 400, label: 'Battambang', source: 'bundled' },
-  { id: 'battambang-700', family: 'Battambang', weight: 700, label: 'Battambang Bold', source: 'bundled' },
-  { id: 'moul-400', family: 'Moul', weight: 400, label: 'Moul', source: 'bundled' }
+  ...catalog.map(c => ({ id: c.id, family: `RC ${c.id}`, weight: 400, label: c.label, source: 'bundled' as const, file: c.file, lazy: true }))
 ];
 
 /** Khmer fonts commonly installed with Windows, macOS, Khmer Unicode packs or Google Fonts. Only those found are offered. */
@@ -43,8 +49,8 @@ function installed(family: string, ctx: CanvasRenderingContext2D): boolean {
 export function findSystemFonts(): FontChoice[] {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return [];
-  // A bundled family (now also a web font) is offered once, as the bundled one with exact outlines.
-  return SYSTEM_CANDIDATES.filter(f => !BUNDLED_FONTS.some(b => b.family === f) && installed(f, ctx)).map(family => ({ id: `system-${family}`, family, weight: 400, label: family, source: 'system' }));
+  // A font that is also bundled is offered once, as the bundled one with exact outlines.
+  return SYSTEM_CANDIDATES.filter(f => !BUNDLED_FONTS.some(b => b.label === f) && installed(f, ctx)).map(family => ({ id: `system-${family}`, family, weight: 400, label: family, source: 'system' }));
 }
 
 let uploads = 0;
@@ -64,6 +70,102 @@ export async function loadFontFile(file: File): Promise<FontChoice> {
   // WOFF and WOFF2 are compressed; only plain TrueType and OpenType can be read for outlines.
   if (/\.(ttf|otf)$/i.test(file.name)) uploadedBytes.set(id, bytes);
   return { id, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file' };
+}
+
+const fileBytes = new Map<string, Promise<ArrayBuffer>>();
+
+/** The font's own file, for the outline engine and for adding it to the page; undefined when it has none. */
+export function fontBytes(f: FontChoice): Promise<ArrayBuffer | undefined> {
+  const up = uploadedBytes.get(f.id);
+  if (up) return Promise.resolve(up);
+  if (f.source === 'local') return localBytes(f.id);
+  if (!f.file) return Promise.resolve(undefined);
+  let p = fileBytes.get(f.file);
+  if (!p) {
+    p = fetch(`${import.meta.env.BASE_URL}${f.file}`).then(r => { if (!r.ok) throw new Error(`font ${r.status}`); return r.arrayBuffer(); });
+    // A failed load (offline before the first visit, say) is tried again next time.
+    p.catch(() => fileBytes.delete(f.file!));
+    fileBytes.set(f.file, p);
+  }
+  return p;
+}
+
+const faces = new Map<string, Promise<void>>();
+
+/** Adds a lazily loaded bundled font, or a font read from this computer, to the page, once. Others are already there. */
+export function ensureFace(f: FontChoice): Promise<void> {
+  if (!f.lazy && f.source !== 'local') return Promise.resolve();
+  let p = faces.get(f.id);
+  if (!p) {
+    p = (async () => {
+      const bytes = await fontBytes(f);
+      if (!bytes) throw new TextRenderError('font-bad');
+      const face = new FontFace(f.family, bytes, { weight: String(f.weight) });
+      try { await face.load(); } catch { throw new TextRenderError('font-bad'); }
+      document.fonts.add(face);
+    })();
+    p.catch(() => faces.delete(f.id));
+    faces.set(f.id, p);
+  }
+  return p;
+}
+
+/** What the browser gives for each font on this computer (Local Font Access). */
+interface LocalFontData { family: string; fullName: string; postscriptName: string; style: string; blob(): Promise<Blob> }
+type QueryLocalFonts = (options?: { postscriptNames?: string[] }) => Promise<LocalFontData[]>;
+const queryLocalFonts = (): QueryLocalFonts | undefined => (globalThis as { queryLocalFonts?: QueryLocalFonts }).queryLocalFonts;
+
+/** Whether this browser can read the computer's font files (Chrome and Edge on desktop). */
+export const localFontsSupported = (): boolean => typeof queryLocalFonts() === 'function' && typeof FontFace === 'function';
+
+/** 'granted' when the person already allowed it, so the fonts can be listed without asking again. */
+export async function localFontsPermission(): Promise<PermissionState | 'unsupported'> {
+  if (!localFontsSupported()) return 'unsupported';
+  try { return (await navigator.permissions.query({ name: 'local-fonts' as PermissionName })).state; } catch { return 'prompt'; }
+}
+
+const localData = new Map<string, LocalFontData>();
+const KHMER_SAMPLE = 'កខគឃងចឆជញដឋណតថទធនបផពភមយរលវសហឡអ';
+
+/** A font covers Khmer when Khmer text set in it measures differently from the fallback. Old Limon-style fonts do not. */
+function hasKhmer(family: string, ctx: CanvasRenderingContext2D): boolean {
+  return ['monospace', 'serif'].some(generic => {
+    ctx.font = `72px ${generic}`;
+    const base = ctx.measureText(KHMER_SAMPLE).width;
+    ctx.font = `72px "${family.replace(/"/g, '')}", ${generic}`;
+    return Math.abs(ctx.measureText(KHMER_SAMPLE).width - base) > 0.5;
+  });
+}
+
+/**
+ * The Khmer fonts installed on this computer, read through the browser. The files stay on the computer; they are
+ * read only when a font is chosen, so its real outlines are used. Fonts the app already includes are left out.
+ * Asks for permission the first time, so call it from a click.
+ */
+export async function findLocalFonts(): Promise<FontChoice[]> {
+  const query = queryLocalFonts();
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!query || !ctx) return [];
+  const all = await query();
+  const bundled = new Set(BUNDLED_FONTS.map(b => b.label.toLowerCase()));
+  const khmer = new Map<string, boolean>(), out: FontChoice[] = [];
+  for (const d of all) {
+    if (localData.has(d.postscriptName) || bundled.has(d.fullName.toLowerCase())) continue;
+    let ok = khmer.get(d.family);
+    if (ok === undefined) khmer.set(d.family, ok = hasKhmer(d.family, ctx));
+    if (!ok) continue;
+    localData.set(d.postscriptName, d);
+    out.push({ id: `local-${d.postscriptName}`, family: `RC local ${d.postscriptName}`, weight: 400, label: d.fullName, source: 'local' });
+  }
+  return out.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+async function localBytes(id: string): Promise<ArrayBuffer | undefined> {
+  const d = localData.get(id.replace(/^local-/, ''));
+  if (!d) return undefined;
+  const bytes = await (await d.blob()).arrayBuffer();
+  uploadedBytes.set(id, bytes);
+  return bytes;
 }
 
 export type TextRenderCode = 'font-type' | 'font-size' | 'font-bad' | 'no-canvas' | 'ref-blank' | 'blank' | 'missing';
@@ -102,6 +204,7 @@ function glyphInk(font: FontChoice, glyph: string, px: number): number {
 /** Ink height of the reference glyph as a fraction of the font size, measured from the browser's own rendering. */
 export async function referenceRatio(font: FontChoice, glyph: string): Promise<number> {
   const px = 400;
+  await ensureFace(font);
   await document.fonts.load(fontCss(font, px), glyph);
   const ink = glyphInk(font, glyph, px);
   if (!ink) throw new TextRenderError('ref-blank');
@@ -136,6 +239,7 @@ const tick = () => new Promise(r => setTimeout(r));
 export async function renderText(input: TextRenderInput, onProgress?: (done: number, total: number) => void): Promise<TextRenderResult> {
   const { font } = input;
   const lines = input.text.split(/\r?\n/).map(l => l.replace(/\s+$/, ''));
+  await ensureFace(font);
   await document.fonts.load(fontCss(font, 100), input.text + input.refGlyph);
   const ratio = await referenceRatio(font, input.refGlyph);
   const measure = canvas(1, 1);

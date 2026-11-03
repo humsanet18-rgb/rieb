@@ -1,0 +1,590 @@
+[
+ {
+  "id": "kh-angkor",
+  "label": "Angkor",
+  "file": "fonts/khmer/angkor.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-aphireak1",
+  "label": "aphireak1",
+  "file": "fonts/khmer/aphireak1.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "battambang-400",
+  "label": "Battambang",
+  "file": "fonts/khmer/battambang.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "battambang-700",
+  "label": "Battambang Bold",
+  "file": "fonts/khmer/battambang-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "kh-bayon",
+  "label": "Bayon",
+  "file": "fonts/khmer/bayon.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-bokor",
+  "label": "Bokor",
+  "file": "fonts/khmer/bokor.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-chenla",
+  "label": "Chenla",
+  "file": "fonts/khmer/chenla.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-content",
+  "label": "Content",
+  "file": "fonts/khmer/content.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-content-bold",
+  "label": "Content Bold",
+  "file": "fonts/khmer/content-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-dangrek",
+  "label": "Dangrek",
+  "file": "fonts/khmer/dangrek.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-fasthand-regular",
+  "label": "Fasthand",
+  "file": "fonts/khmer/fasthand-regular.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-freehand",
+  "label": "Freehand",
+  "file": "fonts/khmer/freehand.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kantumruylight",
+  "label": "Kantumruy (Kantumruy-Light)",
+  "file": "fonts/khmer/kantumruylight.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kantumruy",
+  "label": "Kantumruy (Kantumruy-Regular)",
+  "file": "fonts/khmer/kantumruy.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kantumruy-bold",
+  "label": "Kantumruy SemiBold",
+  "file": "fonts/khmer/kantumruy-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kdamthmor",
+  "label": "Kdam Thmor",
+  "file": "fonts/khmer/kdamthmor.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kh-battambang",
+  "label": "Kh Battambang",
+  "file": "fonts/khmer/kh-battambang.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-bokor",
+  "label": "Kh Bokor",
+  "file": "fonts/khmer/kh-bokor.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-content",
+  "label": "Kh Content",
+  "file": "fonts/khmer/kh-content.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-dangrek",
+  "label": "Kh Dangrek",
+  "file": "fonts/khmer/kh-dangrek.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-fasthand",
+  "label": "Kh Fasthand",
+  "file": "fonts/khmer/kh-fasthand.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-freehand",
+  "label": "Kh Freehand",
+  "file": "fonts/khmer/kh-freehand.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-kangrey",
+  "label": "Kh Kangrey",
+  "file": "fonts/khmer/kh-kangrey.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khkompongchhnangteukphos",
+  "label": "Kh Kompong Chhnang(Teuk Phos)",
+  "file": "fonts/khmer/khkompongchhnangteukphos.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kh-koulen",
+  "label": "Kh Koulen",
+  "file": "fonts/khmer/kh-koulen.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-koulenl",
+  "label": "Kh KoulenL",
+  "file": "fonts/khmer/kh-koulenl.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-metal-chrieng",
+  "label": "Kh Metal Chrieng",
+  "file": "fonts/khmer/kh-metal-chrieng.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-muol",
+  "label": "Kh Muol",
+  "file": "fonts/khmer/kh-muol.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-muol-pali",
+  "label": "Kh Muol Pali",
+  "file": "fonts/khmer/kh-muol-pali.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kh-siemreap",
+  "label": "Kh Siemreap",
+  "file": "fonts/khmer/kh-siemreap.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khsnbeysach",
+  "label": "Kh SN Beysach Medium",
+  "file": "fonts/khmer/khsnbeysach.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kh-system",
+  "label": "Kh System",
+  "file": "fonts/khmer/kh-system.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmer",
+  "label": "Khmer",
+  "file": "fonts/khmer/khmer.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "kh-khmerarun",
+  "label": "Khmer Arun",
+  "file": "fonts/khmer/khmerarun.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusra",
+  "label": "Khmer Busra",
+  "file": "fonts/khmer/khmerbusra.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusra-bold",
+  "label": "Khmer Busra Bold",
+  "file": "fonts/khmer/khmerbusra-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusra-bolditalic",
+  "label": "Khmer Busra Bold Italic",
+  "file": "fonts/khmer/khmerbusra-bolditalic.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusradict",
+  "label": "Khmer Busra dict",
+  "file": "fonts/khmer/khmerbusradict.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusradot",
+  "label": "Khmer Busra dot",
+  "file": "fonts/khmer/khmerbusradot.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusra-italic",
+  "label": "Khmer Busra Italic",
+  "file": "fonts/khmer/khmerbusra-italic.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusramoe",
+  "label": "Khmer Busra MOE",
+  "file": "fonts/khmer/khmerbusramoe.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerbusraxspace",
+  "label": "Khmer Busra xspace",
+  "file": "fonts/khmer/khmerbusraxspace.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerdonbosco",
+  "label": "Khmer DonBosco",
+  "file": "fonts/khmer/khmerdonbosco.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerhammond",
+  "label": "Khmer Hammond",
+  "file": "fonts/khmer/khmerhammond.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmer-khao-i-dang",
+  "label": "Khmer Khao I Dang",
+  "file": "fonts/khmer/khmer-khao-i-dang.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmeroskiensvay",
+  "label": "Khmer Kien Svay",
+  "file": "fonts/khmer/khmeroskiensvay.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmm1",
+  "label": "Khmer M1",
+  "file": "fonts/khmer/khmm1.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmm2",
+  "label": "Khmer M2",
+  "file": "fonts/khmer/khmm2.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmermondulkiri",
+  "label": "Khmer Mondulkiri",
+  "file": "fonts/khmer/khmermondulkiri.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmermondulkiri-bold",
+  "label": "Khmer Mondulkiri Bold",
+  "file": "fonts/khmer/khmermondulkiri-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmermondulkiri-bolditalic",
+  "label": "Khmer Mondulkiri Bold Italic",
+  "file": "fonts/khmer/khmermondulkiri-bolditalic.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmermondulkiri-italic",
+  "label": "Khmer Mondulkiri Italic",
+  "file": "fonts/khmer/khmermondulkiri-italic.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmeros",
+  "label": "Khmer OS (Khmer SN Kampot)",
+  "file": "fonts/khmer/khmeros.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmeros-2",
+  "label": "Khmer OS (KhmerOS)",
+  "file": "fonts/khmer/khmeros-2.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-kunkhmer",
+  "label": "Khmer OS (KunKhmer)",
+  "file": "fonts/khmer/kunkhmer.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosapsara",
+  "label": "Khmer OS Apsara",
+  "file": "fonts/khmer/khmerosapsara.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosbattambang",
+  "label": "Khmer OS Battambang",
+  "file": "fonts/khmer/khmerosbattambang.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosbokor",
+  "label": "Khmer OS Bokor",
+  "file": "fonts/khmer/khmerosbokor.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosclassic",
+  "label": "Khmer OS Classic",
+  "file": "fonts/khmer/khmerosclassic.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosfasthand",
+  "label": "Khmer OS Fasthand",
+  "file": "fonts/khmer/khmerosfasthand.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosfreehand",
+  "label": "Khmer OS Freehand",
+  "file": "fonts/khmer/khmerosfreehand.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosmc",
+  "label": "Khmer OS Metal Chrieng",
+  "file": "fonts/khmer/khmerosmc.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosmuol",
+  "label": "Khmer OS Muol",
+  "file": "fonts/khmer/khmerosmuol.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosmuollight",
+  "label": "Khmer OS Muol Light",
+  "file": "fonts/khmer/khmerosmuollight.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmer-os-muol-pali",
+  "label": "Khmer OS Muol Pali",
+  "file": "fonts/khmer/khmer-os-muol-pali.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerosniroth",
+  "label": "Khmer OS Niroth",
+  "file": "fonts/khmer/khmerosniroth.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmerossiemreap",
+  "label": "Khmer OS Siemreap",
+  "file": "fonts/khmer/khmerossiemreap.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmeroswatphnom",
+  "label": "Khmer OS Wat Phnom",
+  "file": "fonts/khmer/khmeroswatphnom.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmeroureang-ultra-expandedultrablack",
+  "label": "Khmer Oureang Black",
+  "file": "fonts/khmer/khmeroureang-ultra-expandedultrablack.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmerratanakiri",
+  "label": "Khmer Ratanakiri",
+  "file": "fonts/khmer/khmerratanakiri.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khms1",
+  "label": "Khmer S1 (Khmer Beginner)",
+  "file": "fonts/khmer/khms1.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khms1-2",
+  "label": "Khmer S1 (khmer s1.volt)",
+  "file": "fonts/khmer/khms1-2.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmersnkampongcham",
+  "label": "Khmer S1 (Khmer SN Kampongcham)",
+  "file": "fonts/khmer/khmersnkampongcham.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khms2",
+  "label": "Khmer S2",
+  "file": "fonts/khmer/khms2.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khms3",
+  "label": "Khmer S3",
+  "file": "fonts/khmer/khms3.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khms4",
+  "label": "Khmer S4",
+  "file": "fonts/khmer/khms4.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmersavuthpenv2",
+  "label": "Khmer Savuth Pen V2",
+  "file": "fonts/khmer/khmersavuthpenv2.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-kmsbbicsf",
+  "label": "Khmer SBBIC Serif",
+  "file": "fonts/khmer/kmsbbicsf.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-khmer-penchantrea",
+  "label": "Khmer-Pen Chantrea SemiBold",
+  "file": "fonts/khmer/khmer-penchantrea.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-khmer-penteu",
+  "label": "Khmer-Pen Teu SemiBold",
+  "file": "fonts/khmer/khmer-penteu.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-koulen",
+  "label": "Koulen",
+  "file": "fonts/khmer/koulen.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-metal",
+  "label": "Metal",
+  "file": "fonts/khmer/metal.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "moul-400",
+  "label": "Moul",
+  "file": "fonts/khmer/moul.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-moulpali",
+  "label": "Moul Pali",
+  "file": "fonts/khmer/moulpali.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-nokora-regular",
+  "label": "Nokora",
+  "file": "fonts/khmer/nokora-regular.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "kh-nokora-bold",
+  "label": "Nokora Bold",
+  "file": "fonts/khmer/nokora-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "kh-notosanskhmer",
+  "label": "Noto Sans Khmer",
+  "file": "fonts/khmer/notosanskhmer.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "kh-notosanskhmer-bold",
+  "label": "Noto Sans Khmer Bold",
+  "file": "fonts/khmer/notosanskhmer-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "kh-notosanskhmerui",
+  "label": "Noto Sans Khmer UI",
+  "file": "fonts/khmer/notosanskhmerui.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "kh-odormeanchey",
+  "label": "OdorMeanChey",
+  "file": "fonts/khmer/odormeanchey.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-preahvihear",
+  "label": "Preah Vihear",
+  "file": "fonts/khmer/preahvihear.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-romnea-italic",
+  "label": "Romnea Italic",
+  "file": "fonts/khmer/romnea-italic.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-sanetfont",
+  "label": "Sanet font",
+  "file": "fonts/khmer/sanetfont.ttf",
+  "licence": "LGPL-2.1-or-later"
+ },
+ {
+  "id": "kh-siemreap",
+  "label": "Siemreap",
+  "file": "fonts/khmer/siemreap.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-sithimanuss",
+  "label": "Sithi Manuss",
+  "file": "fonts/khmer/sithimanuss.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-taprom",
+  "label": "Taprom",
+  "file": "fonts/khmer/taprom.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-timbrekampuchea",
+  "label": "Timbre Kampuchea",
+  "file": "fonts/khmer/timbrekampuchea.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "kh-tlok",
+  "label": "Tlok Medium",
+  "file": "fonts/khmer/tlok.ttf",
+  "licence": "OFL-1.1"
+ }
+]

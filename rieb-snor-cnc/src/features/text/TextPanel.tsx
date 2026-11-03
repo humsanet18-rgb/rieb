@@ -7,6 +7,7 @@ import {
   acceptOutlines, addFontFile, addToProject, confirmPreview, convertText, downloadTextSvg, editText, inputKey, MAX_CHARS, MAX_HEIGHT, measureRatio,
   MIN_HEIGHT, restartText, scanFonts, textProblems, textStore
 } from './text-store';
+import { FontPicker, LocalFontsButton, useTextFontStyle } from './FontPicker';
 import { canOutline } from './outline-fonts';
 
 type StepState = 'done' | 'current' | 'waiting';
@@ -58,7 +59,7 @@ export function TextPanel() {
   const summary = s.result?.key === key ? s.result.summary : null;
   const blocking = summary?.checks.some(c => c.severity === 'error');
   const hasKhmer = /[ក-៿᧠-᧿]/.test(s.text);
-  const groups = (['bundled', 'system', 'file'] as const).map(src => ({ src, list: s.fonts.filter(f => f.source === src) })).filter(g => g.list.length);
+  const fontStyle = useTextFontStyle();
 
   return (
     <div className="text-flow">
@@ -66,7 +67,7 @@ export function TextPanel() {
         <Step n={1} state={stateOf(0)} open={open === 0} onToggle={() => toggle(0)} summary={s.text.trim().split(/\s+/).join(' ').slice(0, 40)}>
           <div className="field">
             <label htmlFor="khmer-text">{t('text.input')}</label>
-            <textarea id="khmer-text" className="khmer-input" rows={3} value={s.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
+            <textarea id="khmer-text" className="khmer-input" style={fontStyle} rows={3} value={s.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
               aria-invalid={problems.text === 'long'} aria-describedby="khmer-text-hint" onChange={e => editText({ text: e.target.value })} data-testid="text-input" />
             <span className="field-foot">
               <small id="khmer-text-hint" className="hint">{t('text.inputHint')}</small>
@@ -81,15 +82,10 @@ export function TextPanel() {
         <Step n={2} state={stateOf(1)} open={open === 1} onToggle={() => toggle(1)} needs={needs(1)} summary={font ? `${font.label} · ${s.refGlyph} = ${s.refHeight} mm` : undefined}>
           <div className="field">
             <label htmlFor="text-font">{t('text.font')}</label>
-            <select id="text-font" value={s.fontId} onChange={e => editText({ fontId: e.target.value })} data-testid="text-font">
-              {groups.map(g => (
-                <optgroup key={g.src} label={t(`text.font.${g.src}` as Key)}>
-                  {g.list.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            <FontPicker id="text-font" testId="text-font" compact />
+            <LocalFontsButton testId="text-font-local" />
           </div>
-          <div className="font-sample" style={font ? { fontFamily: `"${font.family}"`, fontWeight: font.weight } : undefined} lang="km" aria-hidden="true">
+          <div className="font-sample" style={fontStyle} lang="km" aria-hidden="true">
             {(s.text.trim() || 'កខគ សួស្តី').slice(0, 24)}
           </div>
           <div>
@@ -101,7 +97,7 @@ export function TextPanel() {
           <div className="fields">
             <div className="field">
               <label htmlFor="ref-glyph">{t('text.refGlyph')}</label>
-              <input id="ref-glyph" type="text" className="glyph-input" value={s.refGlyph} maxLength={4} lang="km" aria-invalid={problems.settings === 'glyph'}
+              <input id="ref-glyph" type="text" className="glyph-input" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" aria-invalid={problems.settings === 'glyph'}
                 onChange={e => editText({ refGlyph: e.target.value })} data-testid="ref-glyph" />
             </div>
             <NumberField label={t('text.refHeight')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="ref-height"

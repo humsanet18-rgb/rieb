@@ -84,3 +84,30 @@ Buttons, menus and labels use Khmer OS Content (Copyright 2007 Danh Hong, LGPL 2
   - It has a single weight, declared for every weight, so bold text is not faked by smearing.
 - It is preloaded and cached for offline use.
 - It is also offered in the Text tool, with exact outlines.
+
+## All the Khmer fonts (2026-11-03)
+
+The owner asked for every Khmer font on the workshop computer to be in the app. This computer has 281 font files that contain Khmer letters. They fall into two groups.
+
+| Group | Fonts | How the app gets them |
+| --- | --- | --- |
+| Openly licensed: SIL Open Font License, GNU LGPL or Apache 2.0 | 98, after renamed copies with identical glyphs are removed | **Bundled** in `public/fonts/khmer/`, so they work on every device with exact outlines |
+| No licence stated, "All rights reserved", "Free for home user only", Microsoft, Samsung, demo versions | about 180 | **Not bundled.** Read from the computer itself, through the browser |
+
+- **Why the second group is not bundled.** The app is a public website, so a font in it is a font given away to anyone who opens the site. That needs the font maker's permission, and those fonts do not give it. Examples: the AKbalthom, Kh CN, Kh SN and Limon fonts, Khmer Rotanak (demo), Khmer Banteay Srey ("free for home user only, not for business"), Khmer UI, DaunPenh and MoolBoran (Microsoft).
+- **Bundled fonts** are copied byte for byte by `scripts/bundle-fonts.py`, which reads each font's own licence record. Each font's copyright and licence are in `public/fonts/khmer/LICENSES.txt`, with the full SIL Open Font License.
+  - Each font is added to the page only when someone chooses it, under its own name (`RC <id>`), so the app does not start slower. The service worker keeps it for offline use after that.
+  - Battambang, Battambang Bold and Moul keep the ids they had before (`battambang-400`, `battambang-700`, `moul-400`), so saved drafts and text find them. They now have exact outlines too.
+- **Fonts on this computer.** In Chrome or Edge on a desktop, the font list has **Use all fonts on this computer**. The browser asks once; then every installed font with Khmer letters is listed under *On this computer (exact outlines)*.
+  - The font file is read only when the font is chosen. It stays on the computer and is not uploaded.
+  - Old Limon-style fonts are left out of that list, because they put Khmer shapes on Latin letters, not on Khmer Unicode.
+  - Other browsers and phones still list common installed fonts by name. Those are traced from the screen, and the panel says so.
+- **The text box** and the reference letter box now show the chosen font, so what you type looks like what will be cut.
+
+Rebuilding the bundled set, on a computer with the fonts installed:
+
+```
+pip install fonttools
+python scripts/bundle-fonts.py
+```
+

@@ -2,6 +2,21 @@
 
 Run on 2026-11-01 on Windows 11 with Node 24.13, against the production build, with the Content Security Policy and service worker active. The first section is for the local build. The live checks of 2026-11-02 follow it.
 
+## 2026-11-03, later: all Khmer fonts
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Type check, strict | `npx tsc --noEmit -p .` | No errors |
+| Unit and integration | `npx vitest run` | 274 passed, 17 files. New: every one of the 98 bundled fonts opens, has the Khmer letters, sets សួស្តី with its own outlines, and has its licence notice |
+| Browser, Chromium | `npx playwright test --project=chromium` | 89 passed |
+
+- WebKit was not run again for this change.
+- New `tests/e2e/fonts.spec.ts`:
+  - The text box and the reference-letter box switch to the chosen font.
+  - A bundled font loads when chosen, gives exact outlines, and converts.
+  - Reading the computer's fonts lists only fonts with Khmer letters, and the chosen one converts with exact outlines.
+  - The test stands in for Chrome's font access with a fake font list, because the real permission prompt cannot be answered in an automated browser.
+
 ## 2026-11-03: Text tool, Quick job, CorelDRAW-style workspace
 
 Local production build, Windows 11. The earlier sections below are older runs.

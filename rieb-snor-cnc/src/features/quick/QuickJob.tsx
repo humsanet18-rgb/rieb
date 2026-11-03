@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { cancelJob, canExportMachineFiles, downloadSvg, downloadTap, downloadZip, generate } from '../../app/actions';
 import { useT, validationText, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
@@ -17,7 +17,8 @@ import { setSettings } from '../nesting/SheetPanel';
 import { SheetPreview } from '../preview/SheetPreview';
 import { setDesign } from '../svg-import/DesignsPanel';
 import { canOutline } from '../text/outline-fonts';
-import { addFontFile, editText, fontOf, inputKey, MAX_CHARS, MAX_HEIGHT, MIN_HEIGHT, scanFonts, textProblems, textStore } from '../text/text-store';
+import { FontPicker, useTextFontStyle } from '../text/FontPicker';
+import { editText, fontOf, inputKey, MAX_CHARS, MAX_HEIGHT, MIN_HEIGHT, scanFonts, textProblems, textStore } from '../text/text-store';
 import { goStep, QUICK_STEPS, quickStore, textIsSent, type QuickStep } from './quick-store';
 
 /** The three steps across the top; each shows whether it is done. */
@@ -44,20 +45,19 @@ function TextStep() {
   const s = useStore(textStore, x => x);
   const tool = useStore(textTool, x => x);
   const designs = useStore(projectStore, st => st.project.designs);
-  const fontInput = useRef<HTMLInputElement>(null);
   const key = inputKey(s), font = fontOf(s), problems = textProblems(s);
   useEffect(scanFonts, []);
   useEffect(() => {
     const id = setTimeout(() => void refreshPreview(), 120);
     return () => clearTimeout(id);
   }, [key, s.fonts]);
-  const groups = (['bundled', 'system', 'file'] as const).map(src => ({ src, list: s.fonts.filter(f => f.source === src) })).filter(g => g.list.length);
+  const fontStyle = useTextFontStyle();
   const err = tool.error;
   return (
     <>
       <div className="field wide">
         <label htmlFor="q-text">{t('quick.text')}</label>
-        <textarea id="q-text" className="khmer-input quick-input" rows={3} value={s.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
+        <textarea id="q-text" className="khmer-input quick-input" style={fontStyle} rows={3} value={s.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
           placeholder="សួស្តី" onChange={e => editText({ text: e.target.value })} data-testid="q-text" />
         <small className="hint">{t('quick.textHint')}</small>
       </div>
@@ -78,19 +78,7 @@ function TextStep() {
       </div>
       <div className="field wide">
         <label htmlFor="q-font">{t('tt.font')}</label>
-        <div className="tt-row">
-          <select id="q-font" value={s.fontId} onChange={e => editText({ fontId: e.target.value })} data-testid="q-font">
-            {groups.map(g => (
-              <optgroup key={g.src} label={t(`text.font.${g.src}` as Key)}>
-                {g.list.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-          <button type="button" className="icon-btn" title={t('text.font.upload')} aria-label={t('text.font.upload')} onClick={() => fontInput.current?.click()}>
-            <Icon name="upload" size={18} />
-          </button>
-          <input ref={fontInput} type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void addFontFile(f); e.target.value = ''; }} />
-        </div>
+        <FontPicker id="q-font" testId="q-font" />
         {font && !canOutline(font) && <small className="tt-method warn"><Icon name="info" size={14} />{t('tt.method.traced')}</small>}
       </div>
       {problems.settings === 'height' && <p className="notice bad">{t('text.heightRange', { min: MIN_HEIGHT, max: MAX_HEIGHT })}</p>}

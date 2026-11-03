@@ -22,3 +22,8 @@ This font is distributed in the hope that it will be useful, but WITHOUT ANY WAR
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See the GNU Lesser General Public License for more details:
 https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+----------------------------------------------------------------------------------------
+
+The other Khmer fonts included with the app are in fonts/khmer/. Their copyrights and
+licences are listed in fonts/khmer/LICENSES.txt.

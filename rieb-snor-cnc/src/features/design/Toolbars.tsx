@@ -10,6 +10,7 @@ import { command, isEnabled } from './commands';
 import { designStore, saveDesignPrefs, type DesignState, type DesignTool } from './design-store';
 import { useCommandStates, visibleItems } from './MenuBar';
 import { convertToCurves, editTextItem, refreshPreview, startTextTool, textTool } from './text-tool';
+import { FontPicker, useTextFontStyle } from '../text/FontPicker';
 import { editText, inputKey, MAX_HEIGHT, MIN_HEIGHT, textProblems, textStore } from '../text/text-store';
 
 export interface ToolDef { id: DesignTool; icon: IconName; label: Key; keys: string; advanced?: boolean }
@@ -276,6 +277,7 @@ function PageBar() {
 function TextBar() {
   const { t } = useT();
   const s = useStore(textStore, x => x);
+  const fontStyle = useTextFontStyle();
   const busy = useStore(textTool, x => x.busy);
   const key = inputKey(s);
   useEffect(() => {
@@ -287,14 +289,12 @@ function TextBar() {
     <>
       <label className="opt">
         <span>{t('tt.font')}</span>
-        <select value={s.fontId} onChange={e => editText({ fontId: e.target.value })} data-testid="pb-font">
-          {s.fonts.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
-        </select>
+        <FontPicker testId="pb-font" compact />
       </label>
       <BarNum label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} testId="pb-height" unit="" onCommit={v => editText({ refHeight: v })} />
       <label className="opt">
         <span>{t('tt.refGlyph')}</span>
-        <input type="text" className="glyph-input small" value={s.refGlyph} maxLength={4} lang="km" onChange={e => editText({ refGlyph: e.target.value })} data-testid="pb-glyph" />
+        <input type="text" className="glyph-input small" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" onChange={e => editText({ refGlyph: e.target.value })} data-testid="pb-glyph" />
       </label>
       <Sep />
       {(['left', 'center', 'right'] as const).map(a => (

@@ -9,7 +9,8 @@ import { useStore } from '../../stores/store';
 import { go, openModal, uiStore } from '../../stores/ui-store';
 import { ClampPanel, setSettings, SheetPanel } from '../nesting/SheetPanel';
 import { canOutline } from '../text/outline-fonts';
-import { addFontFile, editText, fontOf, inputKey, MAX_CHARS, MAX_HEIGHT, MAX_TRACKING, MIN_HEIGHT, MIN_TRACKING, scanFonts, textProblems, textStore } from '../text/text-store';
+import { FontPicker, useTextFontStyle } from '../text/FontPicker';
+import { editText, fontOf, inputKey, MAX_CHARS, MAX_HEIGHT, MAX_TRACKING, MIN_HEIGHT, MIN_TRACKING, scanFonts, textProblems, textStore } from '../text/text-store';
 import { currentDoc, docOf, sendToProduction } from './actions';
 import { command, isEnabled } from './commands';
 import { designStore } from './design-store';
@@ -57,7 +58,6 @@ export function TextToolPanel() {
   const { t } = useT();
   const s = useStore(textStore, x => x);
   const tool = useStore(textTool, x => x);
-  const fontInput = useRef<HTMLInputElement>(null);
   const advanced = useRef<HTMLDetailsElement>(null);
   const key = inputKey(s), font = fontOf(s), problems = textProblems(s);
   const exact = !!font && canOutline(font);
@@ -79,7 +79,7 @@ export function TextToolPanel() {
   }, [tool.focus]);
 
   const r = tool.preview?.key === key ? tool.preview.result : null;
-  const groups = (['bundled', 'system', 'file'] as const).map(src => ({ src, list: s.fonts.filter(f => f.source === src) })).filter(g => g.list.length);
+  const fontStyle = useTextFontStyle();
   const err = tool.error ?? (s.error && s.error.startsWith('font') ? s.error : null);
   const editing = tool.editing && findTop(currentDoc(), tool.editing) ? tool.editing : null;
 
@@ -88,27 +88,14 @@ export function TextToolPanel() {
       <p className="hint">{t(editing ? 'tt.editingHint' : 'tt.panelHint')}</p>
       <div className="field wide">
         <label htmlFor="tt-text">{t('tt.text')}</label>
-        <textarea id="tt-text" className="khmer-input tt-input" rows={3} value={s.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false} data-testid="tt-text"
+        <textarea id="tt-text" className="khmer-input tt-input" style={fontStyle} rows={3} value={s.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false} data-testid="tt-text"
           placeholder="សួស្តី" aria-invalid={problems.text === 'long'} onChange={e => editText({ text: e.target.value })}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void convertToCurves(); } }} />
         <small className={s.text.length > MAX_CHARS ? 'field-error' : 'hint'}>{t('text.chars', { n: s.text.length, max: MAX_CHARS })} · {t('tt.newLine')}</small>
       </div>
       <div className="field wide">
         <label htmlFor="tt-font">{t('tt.font')}</label>
-        <div className="tt-row">
-          <select id="tt-font" value={s.fontId} onChange={e => editText({ fontId: e.target.value })} data-testid="tt-font">
-            {groups.map(g => (
-              <optgroup key={g.src} label={t(`text.font.${g.src}` as Key)}>
-                {g.list.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-          <button type="button" className="icon-btn" title={t('text.font.upload')} aria-label={t('text.font.upload')} onClick={() => fontInput.current?.click()} data-testid="tt-font-upload">
-            <Icon name="upload" size={18} />
-          </button>
-          <input ref={fontInput} type="file" accept=".ttf,.otf,.woff,.woff2" hidden data-testid="tt-font-input"
-            onChange={e => { const f = e.target.files?.[0]; if (f) void addFontFile(f); e.target.value = ''; }} />
-        </div>
+        <FontPicker id="tt-font" testId="tt-font" />
         <small className={'tt-method ' + (exact ? 'ok' : 'warn')} data-testid="tt-method">
           <Icon name={exact ? 'ok' : 'info'} size={14} />{t(exact ? 'tt.method.exact' : 'tt.method.traced')}
         </small>
@@ -116,7 +103,7 @@ export function TextToolPanel() {
       <div className="field-grid">
         <div className="field">
           <label htmlFor="tt-glyph">{t('tt.refGlyph')}</label>
-          <input id="tt-glyph" type="text" className="glyph-input" value={s.refGlyph} maxLength={4} lang="km" aria-invalid={problems.settings === 'glyph'}
+          <input id="tt-glyph" type="text" className="glyph-input" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" aria-invalid={problems.settings === 'glyph'}
             onChange={e => editText({ refGlyph: e.target.value })} data-testid="tt-glyph" />
         </div>
         <NumberField label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="tt-height"
