@@ -5,7 +5,8 @@ import { useT } from '../../app/i18n';
 import { editable, flatOf, itemBBox, pathItem, rotateAbout, scaleAbout, selectionBBox, translate, union, worldPaths, placed } from '../../engines/vector-engine/document';
 import { distanceToPolyline, pathData, pointInSubpaths, simplifyPoints, smoothNodes } from '../../engines/vector-engine/path';
 import { ellipse, grid, polygon, polyline, rectangle, segment, spiral, star } from '../../engines/vector-engine/shapes';
-import type { ShapeKind, Subpath, VectorDocument, VItem } from '../../engines/vector-engine/types';
+import { hasNode, nearestSegment, moveNodes, type NodePart, type NodeRef } from '../../engines/vector-engine/nodes';
+import { IDENTITY, type PathItem, type ShapeKind, type Subpath, type VectorDocument, type VItem } from '../../engines/vector-engine/types';
 import { projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
 import type { BBox, Matrix, Point } from '../../types/geometry';
@@ -14,6 +15,7 @@ import { addItem, docOf, transformSelection, zoomBy } from './actions';
 import { designStore, type DesignTool } from './design-store';
 import { MenuList } from './MenuBar';
 import { editTextItem, placeText, textTool } from './text-tool';
+import { addNodeAt, movePickedNodes, nodeItem, pageNodes, pickNodes } from './node-tool';
 
 const RULER = 22;
 const HANDLE = 8;
@@ -32,7 +34,42 @@ type Drag =
   | { kind: 'pan'; sx: number; sy: number; pan: { x: number; y: number } }
   | { kind: 'shape'; tool: DesignTool; start: Point }
   | { kind: 'freehand'; pts: Point[] }
-  | { kind: 'measure'; start: Point };
+  | { kind: 'measure'; start: Point }
+  | { kind: 'node'; start: Point; refs: NodeRef[]; part: NodePart; origin: Point; moved: boolean }
+  | { kind: 'nodebox'; start: Point; additive: boolean };
+
+const NO_NODES: NodeRef[] = [];
+const NODE = 7;
+
+/**
+ * The Shape tool's marks on the one curve it edits: every node as a small square, the chosen ones filled, and the
+ * handles of the chosen nodes. Sizes are in screen pixels whatever the zoom.
+ */
+function NodeOverlay({ subpaths, picked, zoom }: { subpaths: Subpath[]; picked: NodeRef[]; zoom: number }) {
+  const k = 1 / zoom;
+  // Letters converted from a font carry many nodes; smaller marks keep the shape readable. Chosen nodes stay full size.
+  const count = subpaths.reduce((n, s) => n + s.nodes.length, 0);
+  const small = count > 600 ? 4 : count > 200 ? 5 : NODE;
+  return (
+    <g className="v-nodes" data-testid="node-overlay">
+      <path className="v-node-path" d={pathData(subpaths)} strokeWidth={1.25 * k} />
+      {subpaths.map((s, si) => s.nodes.map((n, ni) => {
+        const on = hasNode(picked, [si, ni]);
+        return (
+          <g key={`${si}-${ni}`}>
+            {on && n.i && <><line className="v-node-arm" x1={n.p[0]} y1={n.p[1]} x2={n.i[0]} y2={n.i[1]} strokeWidth={k} />
+              <circle className="v-node-handle" cx={n.i[0]} cy={n.i[1]} r={3.5 * k} strokeWidth={k} data-node={`${si},${ni}`} data-part="i" data-testid="node-handle" /></>}
+            {on && n.o && <><line className="v-node-arm" x1={n.p[0]} y1={n.p[1]} x2={n.o[0]} y2={n.o[1]} strokeWidth={k} />
+              <circle className="v-node-handle" cx={n.o[0]} cy={n.o[1]} r={3.5 * k} strokeWidth={k} data-node={`${si},${ni}`} data-part="o" data-testid="node-handle" /></>}
+            <rect className={'v-node' + (on ? ' on' : '')} x={n.p[0] - ((on ? NODE : small) / 2) * k} y={n.p[1] - ((on ? NODE : small) / 2) * k}
+              width={(on ? NODE : small) * k} height={(on ? NODE : small) * k} strokeWidth={k}
+              data-node={`${si},${ni}`} data-part="p" data-testid={on ? 'node-picked' : 'node'} />
+          </g>
+        );
+      }))}
+    </g>
+  );
+}
 
 /** Every visible item, topmost first, with whether it may be picked. */
 function* pickOrder(doc: VectorDocument): Generator<VItem> {
@@ -147,6 +184,12 @@ export function DesignCanvas() {
   const [poly, setPoly] = useState<Point[] | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const selected = useMemo(() => editable(doc, selectedRaw), [doc, selectedRaw]);
+  const picked = useStore(designStore, s => s.nodes?.picked ?? NO_NODES);
+  const [nodeLive, setNodeLive] = useState<Subpath[] | null>(null);
+  const nodeDelta = useRef<[number, number]>([0, 0]);
+  // The curve the Shape tool edits: the one selected path, read from the same document version the canvas draws.
+  const nodeTarget = useMemo<PathItem | null>(() => (tool === 'node' && selected.length === 1 ? nodeItem() : null), [tool, selected, doc]);
+  const nodeView = useMemo(() => (nodeTarget ? nodeLive ?? pageNodes(nodeTarget) : null), [nodeTarget, nodeLive]);
   const selBox = useMemo(() => selectionBBox(doc, selected), [doc, selected]);
 
   useLayoutEffect(() => {
@@ -235,6 +278,26 @@ export function DesignCanvas() {
       return;
     }
     if (tool === 'freehand') { setDrag({ kind: 'freehand', pts: [p] }); return; }
+    if (tool === 'node') {
+      const el = (e.target as Element).closest<SVGElement>('[data-node]');
+      if (el && nodeTarget) {
+        const [si, ni] = el.dataset.node!.split(',').map(Number), ref: NodeRef = [si, ni], part = (el.dataset.part ?? 'p') as NodePart;
+        let next = picked;
+        if (part === 'p') {
+          if (e.shiftKey) next = hasNode(picked, ref) ? picked.filter(r => r[0] !== si || r[1] !== ni) : [...picked, ref];
+          else if (!hasNode(picked, ref)) next = [ref];
+          if (next !== picked) pickNodes(next);
+        }
+        const n = pageNodes(nodeTarget)[si].nodes[ni], origin = (part === 'p' ? n.p : n[part]) ?? n.p;
+        if (part !== 'p' || hasNode(next, ref)) setDrag({ kind: 'node', start: p, refs: part === 'p' ? next : [ref], part, origin, moved: false });
+        return;
+      }
+      const id = hit(doc, p, tol);
+      if (id && id !== nodeTarget?.id) { designStore.patch({ selected: [id], nodes: null }); return; }
+      if (nodeTarget) { setDrag({ kind: 'nodebox', start: p, additive: e.shiftKey }); return; }
+      designStore.patch({ selected: [] });
+      return;
+    }
     if (tool === 'text') {
       // Clicking text curves opens them for editing; anywhere else is where new text goes.
       const id = hit(doc, p, tol), found = id ? doc.layers.flatMap(l => l.items).find(i => i.id === id) : null;
@@ -303,6 +366,19 @@ export function DesignCanvas() {
         setLive({ m: rotateAbout(deg, drag.c[0], drag.c[1]), box: null, shape: null });
         break;
       }
+      case 'node': {
+        if (!nodeTarget) break;
+        let dx = p[0] - drag.start[0], dy = p[1] - drag.start[1];
+        if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+        const q = snap([drag.origin[0] + dx, drag.origin[1] + dy]);
+        dx = q[0] - drag.origin[0]; dy = q[1] - drag.origin[1];
+        const moved = drag.moved || Math.hypot(p[0] - drag.start[0], p[1] - drag.start[1]) * zoom > 2;
+        if (moved !== drag.moved) setDrag({ ...drag, moved });
+        nodeDelta.current = [dx, dy];
+        if (moved) setNodeLive(moveNodes(pageNodes(nodeTarget), drag.refs, dx, dy, drag.part));
+        break;
+      }
+      case 'nodebox':
       case 'marquee': case 'zoom':
         setLive({ m: null, box: { x0: Math.min(drag.start[0], p[0]), y0: Math.min(drag.start[1], p[1]), x1: Math.max(drag.start[0], p[0]), y1: Math.max(drag.start[1], p[1]) }, shape: null });
         break;
@@ -330,6 +406,25 @@ export function DesignCanvas() {
     setLive({ m: null, box: null, shape: null });
     if (!d) return;
     const p = toPage(e);
+    if (d.kind === 'node') {
+      const [dx, dy] = nodeDelta.current;
+      setNodeLive(null);
+      nodeDelta.current = [0, 0];
+      if (d.moved && (dx || dy)) movePickedNodes(dx, dy, d.part, d.refs);
+      return;
+    }
+    if (d.kind === 'nodebox') {
+      const b = l.box, list = nodeTarget ? pageNodes(nodeTarget) : [];
+      if (b && ((b.x1 - b.x0) * zoom > 3 || (b.y1 - b.y0) * zoom > 3)) {
+        const inside = list.flatMap((sp, si) => sp.nodes.flatMap((n, ni): NodeRef[] => (n.p[0] >= b.x0 && n.p[0] <= b.x1 && n.p[1] >= b.y0 && n.p[1] <= b.y1 ? [[si, ni]] : [])));
+        pickNodes(d.additive ? [...picked, ...inside.filter(r => !hasNode(picked, r))] : inside);
+      } else if (!d.additive) {
+        // A click beside the curve's nodes drops the chosen nodes; a second one, on empty page, drops the curve.
+        if (picked.length) pickNodes([]);
+        else if (!hit(doc, p, tol)) designStore.patch({ selected: [], nodes: null });
+      }
+      return;
+    }
     if ((d.kind === 'move' || d.kind === 'scale' || d.kind === 'rotate') && l.m) transformSelection(l.m);
     else if (d.kind === 'marquee' && l.box) {
       const b = l.box;
@@ -371,7 +466,7 @@ export function DesignCanvas() {
         <Ruler axis="y" from={pan.y} zoom={zoom} length={size.h} cursor={cursor?.[1] ?? null} />
       </>}
       <div ref={wrap} className={`design-wrap tool-${tool}`} tabIndex={0} aria-label={t('design.canvas')} data-testid="design-canvas"
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setDrag(null); setLive({ m: null, box: null, shape: null }); }}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setDrag(null); setNodeLive(null); setLive({ m: null, box: null, shape: null }); }}
         onPointerLeave={() => designStore.patch({ cursor: null })}
         onContextMenu={e => {
           e.preventDefault();
@@ -380,7 +475,14 @@ export function DesignCanvas() {
           const r = wrap.current!.getBoundingClientRect();
           setMenu({ x: e.clientX - r.left, y: e.clientY - r.top });
         }}
-        onDoubleClick={() => { if (tool === 'polyline') finishPolyline(false); }}>
+        onDoubleClick={e => {
+          if (tool === 'polyline') finishPolyline(false);
+          // The Shape tool adds a node where the curve is double-clicked, as in CorelDRAW.
+          if (tool === 'node' && nodeTarget && !(e.target as Element).closest('[data-node]')) {
+            const near = nearestSegment(pageNodes(nodeTarget), toPage(e));
+            if (near && near.dist <= tol) addNodeAt(near.ref, near.t);
+          }
+        }}>
         <svg width={size.w} height={size.h} className="design-svg">
           <defs>
             <pattern id="dgrid" width={gridMm} height={gridMm} patternUnits="userSpaceOnUse">
@@ -396,7 +498,9 @@ export function DesignCanvas() {
               <g key={layer.id} data-layer={layer.id} className={layer.locked ? 'locked' : ''}>
                 {layer.items.filter(item => item.id !== editingText).map(item => (sel.has(item.id) && live.m
                   ? <g key={item.id} transform={`matrix(${live.m.join(' ')})`}><ItemView item={item} zoom={zoom} /></g>
-                  : <ItemView key={item.id} item={item} zoom={zoom} />))}
+                  : nodeLive && item.id === nodeTarget?.id && item.type === 'path'
+                    ? <ItemView key={item.id} item={{ ...item, subpaths: nodeLive, matrix: IDENTITY }} zoom={zoom} />
+                    : <ItemView key={item.id} item={item} zoom={zoom} />))}
               </g>
             ))}
             {selected.map(id => {
@@ -405,6 +509,7 @@ export function DesignCanvas() {
               const d = worldPaths(item).map(w => pathData(placed(w.item))).join('');
               return <path key={id} className="v-selected" d={d} transform={live.m ? `matrix(${live.m.join(' ')})` : undefined} strokeWidth={1.5 / zoom} />;
             })}
+            {nodeView && <NodeOverlay subpaths={nodeView} picked={picked} zoom={zoom} />}
             {tool === 'text' && <TextPreview zoom={zoom} />}
             {ghost && <path className="v-ghost" d={ghost} strokeWidth={1.5 / zoom} strokeDasharray={`${5 / zoom} ${3 / zoom}`} data-testid="arrange-ghost" />}
             {live.shape && <path className="v-draft" d={pathData(live.shape)} strokeWidth={1.5 / zoom} data-testid="design-draft" />}
@@ -420,7 +525,7 @@ export function DesignCanvas() {
             );
           })()}
           {live.box && (() => { const [x, y] = S(live.box.x0, live.box.y0); return <rect className="v-marquee" x={x} y={y} width={(live.box.x1 - live.box.x0) * zoom} height={(live.box.y1 - live.box.y0) * zoom} />; })()}
-          {box && (() => {
+          {box && tool !== 'node' && (() => {
             const [x0, y0] = S(box.x0, box.y0), [x1, y1] = S(box.x1, box.y1);
             return (
               <g className="v-handles" data-testid="selection-box">

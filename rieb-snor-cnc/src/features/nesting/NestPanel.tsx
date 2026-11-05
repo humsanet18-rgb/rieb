@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { cancelJob, generate } from '../../app/actions';
 import { tr, useT } from '../../app/i18n';
 import { Check, IconButton, NumberField, SelectField } from '../../components/ui';
@@ -24,9 +25,14 @@ export function layoutOutdated(p: Project, l: Layout | null): boolean {
   return count !== expandPieces(p.designs).length;
 }
 
-/** Mode, arrangement and search settings, with the button that runs the nesting. */
-export function ArrangeControls() {
+/**
+ * Mode, arrangement and search settings, with the button that runs the nesting. `quiet` draws that button as a
+ * secondary one, for the Properties panel, whose footer already holds the next step.
+ */
+export function ArrangeControls({ quiet }: { quiet?: boolean } = {}) {
   const { t } = useT();
+  // The panel and the Nesting window can both be on screen: each needs radio groups of its own.
+  const group = useId();
   const project = useStore(projectStore, s => s.project);
   const job = useStore(uiStore, s => s.job);
   const s = project.settings, layout = activeLayout(project), nesting = job?.kind === 'nest';
@@ -38,7 +44,7 @@ export function ArrangeControls() {
       <div className="segmented" role="radiogroup" aria-label={t('nest.mode')}>
         {(['auto', 'keep', 'manual'] as NestMode[]).map(m => (
           <label key={m} className={s.mode === m ? 'on' : ''}>
-            <input type="radio" name="mode" checked={s.mode === m} onChange={() => setSettings(x => ({ ...x, mode: m }))} data-testid={`mode-${m}`} />
+            <input type="radio" name={`${group}-mode`} checked={s.mode === m} onChange={() => setSettings(x => ({ ...x, mode: m }))} data-testid={`mode-${m}`} />
             {t(`nest.mode.${m}`)}
           </label>
         ))}
@@ -49,7 +55,7 @@ export function ArrangeControls() {
         <div className="segmented" role="radiogroup" aria-label={t('nest.arrange')}>
           {(['free', 'rows'] as Arrange[]).map(a => (
             <label key={a} className={s.arrange === a ? 'on' : ''}>
-              <input type="radio" name="arrange" checked={s.arrange === a} data-testid={`arrange-${a}`}
+              <input type="radio" name={`${group}-arrange`} checked={s.arrange === a} data-testid={`arrange-${a}`}
                 onChange={() => setSettings(x => ({ ...x, arrange: a, cut: a === 'rows' ? { ...x.cut, order: 'rows' } : x.cut }))} />
               {t(`nest.arrange.${a}`)}
             </label>
@@ -93,7 +99,7 @@ export function ArrangeControls() {
           <button type="button" className="btn" onClick={cancelJob} data-testid="cancel">{t('nest.cancel')}</button>
         </div>
       ) : (
-        <button type="button" className="btn primary block" disabled={!!job} onClick={() => void generate()} data-testid="generate">
+        <button type="button" className={'btn block' + (quiet ? '' : ' primary')} disabled={!!job} onClick={() => void generate()} data-testid="generate">
           {project.layouts.length ? t('nest.again') : t('nest.go')}
         </button>
       )}

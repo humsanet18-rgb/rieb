@@ -8,6 +8,8 @@ import { modalEn, modalKm } from './i18n-modal';
 import { designEn, designKm } from './i18n-design';
 import { toolsEn, toolsKm } from './i18n-tools';
 import { quickEn, quickKm } from './i18n-quick';
+import { dockEn, dockKm } from './i18n-dock';
+import { shellEn, shellKm } from './i18n-shell';
 
 const en = {
   ...shopEn,
@@ -16,6 +18,8 @@ const en = {
   ...designEn,
   ...toolsEn,
   ...quickEn,
+  ...dockEn,
+  ...shellEn,
   'app.name': 'រៀបអក្សរ CNC',
   'app.tagline': 'Foam nesting and Mach3 toolpaths',
   'nav.new': 'New', 'nav.open': 'Open', 'nav.save': 'Save', 'nav.undo': 'Undo', 'nav.redo': 'Redo',
@@ -79,7 +83,7 @@ const en = {
   'canvas.fit': 'Fit to view', 'canvas.zoomIn': 'Zoom in', 'canvas.zoomOut': 'Zoom out', 'canvas.layers': 'Layers', 'canvas.sheetOf': 'Sheet {n} / {total}', 'canvas.prev': 'Previous sheet', 'canvas.next': 'Next sheet',
   'layer.designs': 'Designs', 'layer.toolpath': 'Wire path', 'layer.bridges': 'Bridges', 'layer.zones': 'Clamp zones', 'layer.start': 'Start point', 'layer.grid': 'Grid', 'layer.order': 'Cutting order',
   'canvas.empty.title': 'Nest foam letters and cut them with Mach3', 'canvas.empty.body': 'Import SVG files from CorelDRAW. The app arranges them on the foam sheet, joins them into one wire stroke and writes a TAP file. Everything runs in your browser.',
-  'canvas.preview': 'Sheet preview, {w} × {h} mm', 'canvas.noLayout': 'Designs are ready. Generate a layout in Nesting to place them on the sheet.',
+  'canvas.preview': 'Sheet preview, {w} × {h} mm', 'canvas.noLayout': 'The pieces are ready. Nest them to place them on the sheet.',
   'play.play': 'Play', 'play.pause': 'Pause', 'play.speed': 'Speed', 'play.position': 'Wire position', 'play.note': 'Shows the path data only. It does not simulate the machine.', 'play.toStart': 'Back to start',
 
   'props.title': 'Properties', 'props.piece': 'Piece', 'props.design': 'Design', 'props.copy': 'Copy', 'props.x': 'X (mm)', 'props.y': 'Y (mm)', 'props.w': 'Width', 'props.h': 'Height', 'props.rotation': 'Rotation (°)',
@@ -95,7 +99,7 @@ const en = {
   'settings.clear': 'Delete all local projects and profiles', 'settings.clearConfirm': 'Delete every project and machine profile stored in this browser? This cannot be undone.', 'settings.cleared': 'Local data deleted.',
   'settings.privacy': 'No account, no upload. All calculation runs in your browser.', 'common.close': 'Close', 'common.cancel': 'Cancel',
 
-  'help.title': 'How to use', 'help.flow': 'Work down the screens in the sidebar: import or type the designs, nest them, check the machine and the path, then export. Home shows where the job stands.', 'help.h1': 'Prepare the file', 'help.b1': 'In CorelDRAW, convert text to curves and export SVG. Weld letters that touch.',
+  'help.title': 'How to use', 'help.flow': 'Each job is one document with two views, switched at the top: Design (type Khmer text, set its exact size, convert it to curves, join, clean and arrange) and Nest & Cut (nest the pieces, check the machine and the cutting path, then export). Tools are on the left, their options on the bar above the page, and the values of what is selected in Properties on the right. Quick job does the same in three steps.', 'help.h1': 'Prepare the file', 'help.b1': 'In CorelDRAW, convert text to curves and export SVG. Weld letters that touch.',
   'help.h2': 'Clamp corners', 'help.b2': 'Nesting keeps corners free so the head does not hit the clamps. No letter and no wire path enters them.',
   'help.h3': 'Keys', 'help.b3': 'Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save. On the canvas: wheel or pinch to zoom, drag to pan, Shift-drag or the box tool to select an area, Shift-click to add a piece, Ctrl+A to select the whole sheet. In manual mode: arrows nudge 1 mm (Shift: 10 mm), R rotates 90°, Esc clears the selection.',
   'help.h4': 'Safety', 'help.b4': 'This app has not been tested on your machine. Check every TAP file in Mach3, dry-run with the wire cold, and stay at the machine. The hot wire and fumes are your responsibility to manage.',
@@ -135,6 +139,8 @@ const km: Record<Key, string> = {
   ...designKm,
   ...toolsKm,
   ...quickKm,
+  ...dockKm,
+  ...shellKm,
   'app.name': 'រៀបអក្សរ CNC',
   'app.tagline': 'រៀបស្នោ និងបង្កើតផ្លូវកាត់សម្រាប់ Mach3',
   'nav.new': 'ថ្មី', 'nav.open': 'បើក', 'nav.save': 'រក្សាទុក', 'nav.undo': 'ថយក្រោយ', 'nav.redo': 'ទៅមុខវិញ',
@@ -198,7 +204,7 @@ const km: Record<Key, string> = {
   'canvas.fit': 'បង្ហាញពេញផ្ទាំង', 'canvas.zoomIn': 'ពង្រីក', 'canvas.zoomOut': 'បង្រួម', 'canvas.layers': 'ស្រទាប់', 'canvas.sheetOf': 'សន្លឹក {n} / {total}', 'canvas.prev': 'សន្លឹកមុន', 'canvas.next': 'សន្លឹកបន្ទាប់',
   'layer.designs': 'រូប', 'layer.toolpath': 'ផ្លូវលួស', 'layer.bridges': 'ខ្សែភ្ជាប់', 'layer.zones': 'កែងទុកទំនេរ', 'layer.start': 'ចំណុចចាប់ផ្តើម', 'layer.grid': 'ក្រឡាចត្រង្គ', 'layer.order': 'លំដាប់កាត់',
   'canvas.empty.title': 'រៀបអក្សរស្នោ ហើយកាត់ជាមួយ Mach3', 'canvas.empty.body': 'នាំចូលឯកសារ SVG ពី CorelDRAW។ កម្មវិធីរៀបវាលើសន្លឹកស្នោ ភ្ជាប់ជាខ្សែលួសតែមួយ ហើយបង្កើតឯកសារ TAP។ អ្វីៗដំណើរការក្នុងកម្មវិធីរុករករបស់អ្នក។',
-  'canvas.preview': 'ប្លង់សន្លឹកស្នោ {w} × {h} mm', 'canvas.noLayout': 'រូបរួចរាល់ហើយ។ សូមបង្កើតប្លង់នៅទំព័ររៀបស្នោ ដើម្បីដាក់វាលើសន្លឹក។',
+  'canvas.preview': 'ប្លង់សន្លឹកស្នោ {w} × {h} mm', 'canvas.noLayout': 'ដុំស្នោរួចរាល់ហើយ។ ចុចរៀបស្នោ ដើម្បីដាក់វាលើសន្លឹក។',
   'play.play': 'ចាក់', 'play.pause': 'ផ្អាក', 'play.speed': 'ល្បឿន', 'play.position': 'ទីតាំងលួស', 'play.note': 'បង្ហាញទិន្នន័យផ្លូវកាត់ប៉ុណ្ណោះ មិនមែនការក្លែងធ្វើម៉ាស៊ីនទេ។', 'play.toStart': 'ត្រឡប់ទៅដើម',
 
   'props.title': 'លក្ខណៈ', 'props.piece': 'ដុំ', 'props.design': 'រូប', 'props.copy': 'ច្បាប់', 'props.x': 'X (mm)', 'props.y': 'Y (mm)', 'props.w': 'ទទឹង', 'props.h': 'កម្ពស់', 'props.rotation': 'បង្វិល (°)',
@@ -214,7 +220,7 @@ const km: Record<Key, string> = {
   'settings.clear': 'លុបគម្រោង និងប្រវត្តិរូបទាំងអស់', 'settings.clearConfirm': 'លុបគម្រោង និងប្រវត្តិរូបម៉ាស៊ីនទាំងអស់ក្នុងកម្មវិធីរុករកនេះឬ? មិនអាចយកមកវិញបានទេ។', 'settings.cleared': 'បានលុបទិន្នន័យហើយ។',
   'settings.privacy': 'មិនត្រូវការគណនី មិនបញ្ជូនឯកសារទេ។ ការគណនាទាំងអស់ដំណើរការក្នុងកម្មវិធីរុករករបស់អ្នក។', 'common.close': 'បិទ', 'common.cancel': 'បោះបង់',
 
-  'help.title': 'របៀបប្រើ', 'help.flow': 'ធ្វើតាមទំព័រក្នុងម៉ឺនុយខាងឆ្វេង៖ នាំចូល ឬវាយរូប រៀបស្នោ ពិនិត្យម៉ាស៊ីន និងផ្លូវកាត់ រួចនាំចេញ។ ទំព័រដើមបង្ហាញវឌ្ឍនភាពការងារ។', 'help.h1': 'រៀបចំឯកសារ', 'help.b1': 'ក្នុង CorelDRAW សូម Convert to Curves ហើយនាំចេញ SVG។ សូម Weld អក្សរដែលប៉ះគ្នា។',
+  'help.title': 'របៀបប្រើ', 'help.flow': 'ការងារនីមួយៗជាឯកសារមួយ មានពីរទិដ្ឋភាព ប្ដូរនៅខាងលើ៖ គំនូរ (វាយអក្សរខ្មែរ កំណត់ទំហំពិត បំលែងទៅជាខ្សែកោង ភ្ជាប់ សម្អាត និងរៀប) និងរៀប និងកាត់ (រៀបដុំស្នោ ពិនិត្យម៉ាស៊ីន និងផ្លូវកាត់ រួចនាំចេញ)។ ឧបករណ៍នៅខាងឆ្វេង ជម្រើសរបស់វានៅលើរបារខាងលើទំព័រ ហើយតម្លៃនៃអ្វីដែលបានជ្រើសនៅក្នុងផ្ទាំង «លក្ខណៈ» ខាងស្ដាំ។ ការងាររហ័សធ្វើដូចគ្នាក្នុងបីជំហាន។', 'help.h1': 'រៀបចំឯកសារ', 'help.b1': 'ក្នុង CorelDRAW សូម Convert to Curves ហើយនាំចេញ SVG។ សូម Weld អក្សរដែលប៉ះគ្នា។',
   'help.h2': 'កែងគៀបស្នោ', 'help.b2': 'ការរៀបស្នោទុកកែងទំនេរ ដើម្បីកុំឱ្យក្បាលបុកឧបករណ៍គៀប។ គ្មានអក្សរ ឬផ្លូវលួសចូលកែងនោះទេ។',
   'help.h3': 'គ្រាប់ចុច', 'help.b3': 'Ctrl+Z ថយក្រោយ, Ctrl+Y ទៅមុខវិញ, Ctrl+S រក្សាទុក។ លើផ្ទាំង៖ រំកិលកង់កណ្ដុរ ឬច្បិចដើម្បីពង្រីក អូសដើម្បីផ្លាស់ទី Shift+អូស ឬឧបករណ៍ប្រអប់ដើម្បីជ្រើសមួយតំបន់ Shift+ចុចដើម្បីជ្រើសបន្ថែម Ctrl+A ដើម្បីជ្រើសទាំងសន្លឹក។ ពេលកែដោយដៃ៖ ព្រួញរំកិល 1 mm (Shift៖ 10 mm), R បង្វិល 90°, Esc ដកការជ្រើស។',
   'help.h4': 'សុវត្ថិភាព', 'help.b4': 'កម្មវិធីនេះមិនទាន់បានសាកលើម៉ាស៊ីនរបស់អ្នកទេ។ សូមពិនិត្យឯកសារ TAP រាល់ដងក្នុង Mach3 សាកដំណើរការទទេដោយលួសមិនក្ដៅ ហើយនៅជាប់ម៉ាស៊ីន។ លួសក្ដៅ និងផ្សែងស្នោជាការទទួលខុសត្រូវរបស់អ្នកបញ្ជា។',

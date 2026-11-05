@@ -4,24 +4,29 @@ import '@fontsource/battambang/khmer-400.css';
 import '@fontsource/battambang/khmer-700.css';
 import '@fontsource/moul/khmer-400.css';
 import '../styles/app.css';
+import '../styles/shell.css';
 import { readProject } from '../services/project-io';
 import { loadProfiles, loadProject, saveProfiles } from '../services/db';
 import { defaultProfile } from '../features/nesting/model';
-import { flushSave, lastProjectId, loadInto, projectStore, rememberLast } from '../stores/project-store';
+import { lastProjectId, loadInto, projectStore, rememberLast } from '../stores/project-store';
+import { installSession } from './session';
 import { toast } from '../stores/ui-store';
 import { tr } from './i18n';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
 
 async function restore() {
+  installSession();
   try {
     const profiles = await loadProfiles();
     if (profiles.length) projectStore.patch({ profiles });
     else await saveProfiles([defaultProfile()]);
     const id = lastProjectId();
     const stored = id ? await loadProject(id) : undefined;
+    // The last document opened in this browser comes back as it was saved. Without one, the app starts on an empty,
+    // unsaved document, which is only stored once something is put on it.
     if (stored) loadInto(readProject(stored));
-    else { rememberLast(projectStore.get().project.id); await flushSave(); }
+    else rememberLast(projectStore.get().project.id);
   } catch {
     // Without IndexedDB the app still works; the status in the top bar says nothing is being saved.
     projectStore.patch({ saveState: 'error', saveError: 'unavailable' });

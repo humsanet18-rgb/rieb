@@ -1,24 +1,37 @@
-import { useEffect, type CSSProperties } from 'react';
-import { useLength } from '../../app/units';
+import { useEffect } from 'react';
 import { useT } from '../../app/i18n';
 import { Icon } from '../../components/icons';
-import { editable, selectionBBox } from '../../engines/vector-engine/document';
-import { projectStore } from '../../stores/project-store';
-import { useStore } from '../../stores/store';
 import { uiStore } from '../../stores/ui-store';
-import { docOf, importSvgFiles, nudge } from './actions';
+import { useStore } from '../../stores/store';
+import { nudge } from './actions';
 import { COMMANDS, isEnabled, keyName } from './commands';
 import { DesignCanvas } from './DesignCanvas';
-import { DesignProperties } from './DesignProperties';
 import { designStore } from './design-store';
-import { MenuBar } from './MenuBar';
-import { MainToolbar, setTool, ToolOptions, Toolbox, TOOL_DEFS } from './Toolbars';
+import { deletePickedNodes, hasPickedNodes, movePickedNodes, nodeItem, pickAllNodes, pickNodes } from './node-tool';
+import { setTool, TOOL_DEFS } from './Toolbars';
 
 /** Keys that mean the same as a listed shortcut. */
 const ALIASES: Record<string, string> = { 'Ctrl+Shift+Z': 'Ctrl+Y', Backspace: 'Delete', 'Ctrl++': '+', 'Ctrl+-': '-' };
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-/** Shortcuts for the Design workspace. Typing in a field, an open window or an open menu keeps its own keys. */
+/** The Shape tool's own keys: Delete, the arrows and Ctrl+A act on nodes, Esc drops the chosen nodes. True when handled. */
+function onNodeKey(k: string, e: KeyboardEvent): boolean {
+  if (designStore.get().tool !== 'node' || !nodeItem()) return false;
+  if (k === 'Ctrl+A') { pickAllNodes(); return true; }
+  if (!hasPickedNodes()) return false;
+  if (k === 'Delete') { deletePickedNodes(); return true; }
+  if (k === 'Esc') { pickNodes([]); return true; }
+  const arrow = ARROWS[e.key];
+  if (arrow && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    // The same steps as moving objects: 1 mm, or 10 mm with Shift.
+    const step = e.shiftKey ? 10 : 1;
+    movePickedNodes(arrow[0] * step, arrow[1] * step);
+    return true;
+  }
+  return false;
+}
+
+/** Shortcuts for the Design view. Typing in a field, an open window or an open menu keeps its own keys. */
 export function onDesignKey(e: KeyboardEvent): void {
   if (uiStore.get().section !== 'design' || e.defaultPrevented || e.isComposing) return;
   const target = e.target as HTMLElement;
@@ -28,9 +41,11 @@ export function onDesignKey(e: KeyboardEvent): void {
   k = ALIASES[k] ?? k;
   // The app saves on Ctrl+S everywhere.
   if (k === 'Ctrl+S') return;
+  if (onNodeKey(k, e)) { e.preventDefault(); return; }
   const s = designStore.get();
   if (k === 'Esc') {
     if (s.menu) designStore.patch({ menu: null });
+    else if (s.focus) designStore.patch({ focus: false });
     else if (s.tool !== 'pick') setTool('pick');
     else designStore.patch({ selected: [] });
     return;
@@ -53,62 +68,23 @@ export function onDesignKey(e: KeyboardEvent): void {
   if (tool) { e.preventDefault(); setTool(tool.id); }
 }
 
-function StatusBar() {
-  const { t } = useT();
-  const L = useLength();
-  const cursor = useStore(designStore, s => (s.cursor ? `${L.fmt(s.cursor[0])}, ${L.fmt(s.cursor[1])}` : '—'));
-  const zoom = useStore(designStore, s => Math.round((s.zoom * 25.4 / 96) * 100));
-  const doc = useStore(projectStore, s => docOf(s.project));
-  const saveState = useStore(projectStore, s => s.saveState);
-  const raw = useStore(designStore, s => s.selected);
-  const ids = editable(doc, raw), box = selectionBBox(doc, ids);
-  const layer = doc.layers.find(l => l.id === doc.activeLayerId);
-  return (
-    <footer className="design-status" data-testid="design-status">
-      <span title={t('design.status.cursor')}><Icon name="target" size={14} /> <span data-testid="design-cursor">{cursor}</span> {L.unit}</span>
-      <span data-testid="design-zoom">{t('design.status.zoom', { n: zoom })}</span>
-      <span data-testid="design-selection">
-        {ids.length ? t('design.status.selected', { n: ids.length }) : t('design.status.nothing')}
-        {box && ` · ${L.fmt(box.x1 - box.x0)} × ${L.show(box.y1 - box.y0)}`}
-      </span>
-      <span>{t('design.status.layer', { name: layer?.name ?? '' })}</span>
-      <span className="design-status-end">{t(saveState === 'saved' ? 'status.saved' : 'status.unsaved')}</span>
-    </footer>
-  );
-}
-
-/**
- * The Design workspace: draw and arrange vector shapes on a page, then send them to production.
- * Production (nesting, cutting paths, G-code) stays in the existing screens.
- */
+/** The Design view's canvas: the page with rulers. The toolbox, property bar and Properties are the shell's. */
 export function DesignWorkspace() {
   const { t } = useT();
-  const toolbox = useStore(designStore, s => s.toolbox), props = useStore(designStore, s => s.props);
-  const propsW = useStore(designStore, s => s.propsW), focus = useStore(designStore, s => s.focus);
+  const focus = useStore(designStore, s => s.focus);
   useEffect(() => {
     window.addEventListener('keydown', onDesignKey);
     return () => window.removeEventListener('keydown', onDesignKey);
   }, []);
   return (
-    <div className={'design-ws' + (toolbox ? '' : ' no-toolbox') + (props ? '' : ' no-props') + (focus ? ' focus' : '')}
-      style={{ '--dpw': `${propsW}px` } as CSSProperties} data-testid="design-workspace">
-      <h1 className="sr">{t('nav.section.design')}</h1>
-      <MenuBar />
-      {!focus && <MainToolbar />}
-      <ToolOptions />
-      <div className="design-body">
-        {toolbox && <Toolbox />}
-        <DesignCanvas />
-        {!focus && <DesignProperties />}
-        {focus && (
-          <button type="button" className="btn focus-exit" onClick={() => designStore.patch({ focus: false })} data-testid="design-focus-exit">
-            <Icon name="shrink" size={16} />{t('design.focus.exit')}
-          </button>
-        )}
-      </div>
-      <StatusBar />
-      <input type="file" hidden multiple accept=".svg,image/svg+xml" data-testid="design-file-input"
-        onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void importSvgFiles(files); }} />
+    <div className={'design-ws' + (focus ? ' focus' : '')} data-testid="design-workspace">
+      <h1 className="sr">{t('shell.view.design')}</h1>
+      <DesignCanvas />
+      {focus && (
+        <button type="button" className="btn focus-exit" onClick={() => designStore.patch({ focus: false })} data-testid="design-focus-exit">
+          <Icon name="shrink" size={16} />{t('design.focus.exit')}
+        </button>
+      )}
     </div>
   );
 }

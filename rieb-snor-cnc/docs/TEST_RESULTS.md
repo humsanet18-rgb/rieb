@@ -2,6 +2,27 @@
 
 Run on 2026-11-01 on Windows 11 with Node 24.13, against the production build, with the Content Security Policy and service worker active. The first section is for the local build. The live checks of 2026-11-02 follow it.
 
+## 2026-11-04: one dock on the left
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Type check, strict | `npm run typecheck` | No errors |
+| Production build | `npm run build` | Succeeds |
+| Unit and integration | `npm test` | 285 passed, 19 files |
+| Browser, Chromium and WebKit | `npm run test:e2e` | 204 passed, 4 failed (all WebKit). One was fixed and passes in both browsers now; the other 3 are the known WebKit failures below |
+
+- **Fixed:** at 1440 px the app's name beside the logo was hidden, so the Battambang font was never loaded and WebKit's font check failed. The name now shows from 1440 px.
+- **Known WebKit failures, unchanged:** the same 3 tests that already failed at commit 0946763 (see the round below): *restores the project after a reload*, *every enabled menu command runs*, and *machine window: guarded Escape*. They pass in Chromium.
+- New `tests/e2e/dock.spec.ts`, 8 tests, which pass in Chromium and WebKit. They check:
+  - no right-hand sidebar;
+  - every rail item opens its own panel;
+  - the drawing is kept while switching;
+  - the canvas widens when the panel folds;
+  - search and tooltips;
+  - the bottom bar;
+  - no horizontal overflow at 1280, 820 and 390 px.
+- The top bar was measured at 360 to 1680 px in Khmer and English and does not overflow at any of these widths.
+
 ## 2026-11-03, evening: master redesign round 1
 
 | Check | Command | Result |

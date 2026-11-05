@@ -5,7 +5,7 @@ async function openTextTool(page: Page) {
   await page.goto('/');
   await expect(page.getByTestId('app')).toBeVisible();
   await page.getByTestId('lang').click();
-  await page.getByTestId('home-text').click();
+  await page.getByTestId('start-new').click();
   await expect(page.getByTestId('text-tool-panel')).toBeVisible();
 }
 
@@ -105,29 +105,24 @@ test('Font Studio: search, category, preview in the font, details, favourite, re
 test('lengths can be typed and read in cm; they are kept in mm', async ({ page }) => {
   await openTextTool(page);
   await page.getByTestId('tt-text').fill('ក');
-  await page.getByTestId('tool-pick').click();
-  await page.getByTestId('pb-unit').selectOption('cm');
-  await page.getByTestId('tool-text').click();
+  // The unit is on the status bar, as in CorelDRAW; every length field follows it.
+  await page.getByTestId('sb-unit').selectOption('cm');
   await expect(page.getByTestId('tt-height')).toHaveValue('12');
   await page.getByTestId('tt-height').fill('15');
   await page.getByTestId('tt-height').blur();
   await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
   await expect(page.getByTestId('tt-ref')).toHaveText('15.000 cm');
-  await expect(page.getByTestId('pb-height')).toHaveValue('15');
   // Back to mm: the same height, in mm.
-  await page.getByTestId('tool-pick').click();
-  await page.getByTestId('pb-unit').selectOption('mm');
-  await page.getByTestId('tool-text').click();
+  await page.getByTestId('sb-unit').selectOption('mm');
   await expect(page.getByTestId('tt-height')).toHaveValue('150');
   // The choice is remembered.
-  await page.getByTestId('tool-pick').click();
-  await page.getByTestId('pb-unit').selectOption('cm');
+  await page.getByTestId('sb-unit').selectOption('cm');
   await page.reload();
   await expect(page.getByTestId('app')).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('rieb-snor.prefs') || '{}').unit)).toBe('cm');
 });
 
-test('Home shows the project in small and the fonts used last, which start the Text tool', async ({ page }) => {
+test('Start shows the document in small and the fonts used last, which start the Text tool', async ({ page }) => {
   await openTextTool(page);
   await page.getByTestId('tt-font').selectOption('battambang-400');
   await page.getByTestId('tt-font').selectOption('moul-400');
@@ -137,10 +132,11 @@ test('Home shows the project in small and the fonts used last, which start the T
   await expect(page.getByTestId('toast')).toContainText(/Text converted/);
   await goTo(page, 'home');
   await expect(page.getByTestId('home')).toBeVisible();
-  await expect(page.locator('.current-project [data-testid="project-thumb"] path')).toHaveAttribute('d', /^M/);
-  const fonts = page.getByTestId('home-fonts');
-  await expect(fonts.locator('button').first()).toHaveAttribute('data-testid', 'home-font-moul-400');
-  await page.getByTestId('home-font-battambang-400').click();
+  await expect(page.getByTestId('home-continue').getByTestId('project-thumb').locator('path').first()).toHaveAttribute('d', /^M/);
+  const fonts = page.getByTestId('start-fonts');
+  await expect(fonts.locator('button').first()).toHaveAttribute('data-testid', 'start-font-moul-400');
+  // A recent font starts a new document with the Text tool in that font.
+  await page.getByTestId('start-font-battambang-400').click();
   await expect(page.getByTestId('text-tool-panel')).toBeVisible();
   await expect(page.getByTestId('tt-font')).toHaveValue('battambang-400');
 });

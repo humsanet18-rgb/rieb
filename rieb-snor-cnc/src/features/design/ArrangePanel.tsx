@@ -10,6 +10,7 @@ import { projectStore } from '../../stores/project-store';
 import { Store, useStore } from '../../stores/store';
 import { docOf, editDoc } from './actions';
 import { designStore } from './design-store';
+import { openPanel } from './panels';
 
 const KEY = 'rieb-snor.arrange';
 
@@ -33,7 +34,7 @@ function setOptions(part: Partial<ArrangeOptions>): void {
   try { localStorage.setItem(KEY, JSON.stringify(options)); } catch { /* a convenience only */ }
 }
 
-export const openArrange = () => designStore.patch({ panel: 'arrange', props: true });
+export function openArrange(): void { openPanel('arrange'); }
 const closeArrange = () => { designStore.patch({ panel: null }); arrangeStore.patch({ ghost: null }); };
 
 /** The selected objects, or every object on the page when nothing is selected. */

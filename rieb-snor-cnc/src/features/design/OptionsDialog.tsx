@@ -1,31 +1,37 @@
-import { useState } from 'react';
-import { LengthField, setUnit } from '../../app/units';
-import { useT, type Key } from '../../app/i18n';
+import { useEffect, useState } from 'react';
+import { setUnit } from '../../app/units';
+import { tr, useT, type Key } from '../../app/i18n';
 import { Icon, type IconName } from '../../components/icons';
 import { Modal } from '../../components/modal';
-import { Check, NumberField, SelectField } from '../../components/ui';
-import { projectStore } from '../../stores/project-store';
+import { Check, SelectField } from '../../components/ui';
+import { clearAll } from '../../services/db';
+import { ask } from '../../stores/confirm-store';
+import { loadInto, projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
-import { go, openModal, savePrefs, uiStore, type LengthUnit } from '../../stores/ui-store';
-import { setSettings } from '../nesting/SheetPanel';
-import { FontPicker, useTextFontStyle } from '../text/FontPicker';
-import { editText, MAX_HEIGHT, MIN_HEIGHT, textStore } from '../text/text-store';
-import { docOf, pageFromSheet, setPage } from './actions';
+import { go, savePrefs, toast, togglePanel, uiStore, type LengthUnit } from '../../stores/ui-store';
+import { defaultProfile, newProject } from '../nesting/model';
+import { LocalFontsButton, openFontStudio } from '../text/FontPicker';
 import { designStore, saveDesignPrefs, type DesignState } from './design-store';
 
-type Category = 'workspace' | 'page' | 'text' | 'production' | 'customize';
-const CATEGORIES: { id: Category; icon: IconName }[] = [
-  { id: 'workspace', icon: 'panelLeft' }, { id: 'page', icon: 'grid' }, { id: 'text', icon: 'text' }, { id: 'production', icon: 'nest' }, { id: 'customize', icon: 'sliders' }
+/**
+ * Options hold preferences: how the app looks and behaves, fonts, shortcuts and storage. Values of the document (page
+ * size, grid, text, foam, machine) are not here; each has its one home in Properties, so there is never a second copy.
+ */
+type Category = 'workspace' | 'fonts' | 'customize' | 'storage';
+const CATEGORIES: { id: Category; icon: IconName; label: Key }[] = [
+  { id: 'workspace', icon: 'gear', label: 'settings.cat.general' }, { id: 'fonts', icon: 'font', label: 'settings.cat.fonts' },
+  { id: 'customize', icon: 'keyboard', label: 'settings.cat.customize' }, { id: 'storage', icon: 'trash', label: 'settings.storage' }
 ];
 
 const close = () => uiStore.patch({ dialog: null });
 const setDesign = (part: Partial<DesignState>) => { designStore.patch(part); saveDesignPrefs(); };
 
-/** Language, theme, units and how the Design workspace looks; shared with the app's Settings page. */
-export function WorkspaceOptions() {
+/** Language, theme, units, beginner or advanced, and which parts of the workspace are shown. */
+function WorkspaceOptions() {
   const { t } = useT();
   const lang = useStore(uiStore, s => s.lang), theme = useStore(uiStore, s => s.theme), unit = useStore(uiStore, s => s.unit);
   const d = useStore(designStore, s => s);
+  const panel = useStore(uiStore, s => s.inspector), bottom = useStore(uiStore, s => s.bottom);
   return (
     <div className="fields">
       <SelectField label={t('settings.language')} value={lang} testId="opts-lang" onChange={v => { uiStore.patch({ lang: v }); savePrefs(); }}
@@ -42,81 +48,30 @@ export function WorkspaceOptions() {
       <SelectField label={t('design.mode')} value={d.mode} testId="opts-mode" onChange={mode => setDesign({ mode })}
         options={[{ value: 'beginner', label: t('design.mode.beginner') }, { value: 'advanced', label: t('design.mode.advanced') }]} />
       <div className="wide checks">
-        <Check label={t('design.cmd.toolbox')} checked={d.toolbox} onChange={toolbox => setDesign({ toolbox })} testId="opts-toolbox" />
-        <Check label={t('design.cmd.properties')} checked={d.props} onChange={props => setDesign({ props })} testId="opts-props" />
+        <Check label={t('cmd.props')} checked={panel} onChange={() => togglePanel()} testId="opts-props" />
+        <Check label={t('cmd.standard')} checked={d.strip} onChange={strip => setDesign({ strip })} testId="opts-strip" />
+        <Check label={t('cmd.simulation')} checked={bottom} onChange={v => { uiStore.patch({ bottom: v }); savePrefs(); }} testId="opts-bottom" />
       </div>
     </div>
   );
 }
 
-export function PageOptions() {
+/** The fonts the Text tool can use: the Font Studio, and the fonts installed on this computer. */
+function FontOptions() {
   const { t } = useT();
-  const page = useStore(projectStore, s => docOf(s.project).page);
-  const sheet = useStore(projectStore, s => s.project.settings);
-  const d = useStore(designStore, s => s);
   return (
-    <div className="fields">
-      <LengthField label={t('design.page.w')} value={page.w} min={1} max={100000} testId="opts-page-w" onChange={v => v !== null && setPage(v, page.h)} />
-      <LengthField label={t('design.page.h')} value={page.h} min={1} max={100000} testId="opts-page-h" onChange={v => v !== null && setPage(page.w, v)} />
-      <div className="wide">
-        <button type="button" className="btn" disabled={page.w === sheet.sheetW && page.h === sheet.sheetH} onClick={pageFromSheet} data-testid="opts-page-sheet">
-          <Icon name="ruler" size={16} />{t('design.page.fromSheet', { w: sheet.sheetW, h: sheet.sheetH })}
-        </button>
+    <>
+      <p className="hint">{t('opts.textNote')}</p>
+      <div className="btn-row">
+        <button type="button" className="btn" onClick={() => { close(); requestAnimationFrame(openFontStudio); }} data-testid="settings-font-studio"><Icon name="font" size={16} />{t('fs.title')}</button>
+        <LocalFontsButton testId="settings-font-local" />
       </div>
-      <LengthField label={t('design.opt.grid')} value={d.gridMm} min={1} max={100} testId="opts-grid" onChange={v => v !== null && setDesign({ gridMm: v })} />
-      <LengthField label={t('design.opt.nudge')} value={d.nudge} min={0} max={1000} testId="opts-nudge" onChange={v => v !== null && setDesign({ nudge: v })} />
-      <div className="wide checks">
-        <Check label={t('design.cmd.grid')} checked={d.grid} onChange={grid => setDesign({ grid })} testId="opts-show-grid" />
-        <Check label={t('design.cmd.rulers')} checked={d.rulers} onChange={rulers => setDesign({ rulers })} testId="opts-rulers" />
-        <Check label={t('design.cmd.snap')} checked={d.snap} onChange={snap => setDesign({ snap })} testId="opts-snap" />
-      </div>
-    </div>
+    </>
   );
 }
 
-export function TextOptions() {
-  const { t } = useT();
-  const s = useStore(textStore, x => x);
-  const fontStyle = useTextFontStyle();
-  return (
-    <div className="fields">
-      <div className="field wide">
-        <label htmlFor="opts-font">{t('tt.font')}</label>
-        <FontPicker id="opts-font" testId="opts-font" />
-      </div>
-      <div className="field">
-        <label htmlFor="opts-glyph">{t('tt.refGlyph')}</label>
-        <input id="opts-glyph" type="text" className="glyph-input" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" onChange={e => editText({ refGlyph: e.target.value })} data-testid="opts-glyph" />
-      </div>
-      <LengthField label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} testId="opts-height" onChange={v => v !== null && editText({ refHeight: v })} />
-      <LengthField label={t('tt.lineGap')} value={s.lineGap} min={0} max={1000} testId="opts-linegap" onChange={v => v !== null && editText({ lineGap: v })} />
-      <div className="wide checks">
-        <Check label={t('tt.join')} checked={s.join} onChange={join => editText({ join })} testId="opts-join" />
-      </div>
-      <p className="hint wide">{t('opts.textNote')}</p>
-    </div>
-  );
-}
-
-export function ProductionOptions() {
-  const { t } = useT();
-  const s = useStore(projectStore, st => st.project.settings);
-  return (
-    <div className="fields">
-      <NumberField label={t('quick.sheetW')} value={s.sheetW} min={50} max={10000} testId="opts-sheet-w" onChange={v => v !== null && setSettings(x => ({ ...x, sheetW: v }))} />
-      <NumberField label={t('quick.sheetH')} value={s.sheetH} min={50} max={10000} testId="opts-sheet-h" onChange={v => v !== null && setSettings(x => ({ ...x, sheetH: v }))} />
-      <NumberField label={t('nest.gap')} value={s.gap} min={0} max={200} testId="opts-gap" onChange={v => v !== null && setSettings(x => ({ ...x, gap: v }))} />
-      <NumberField label={t('opts.margin')} value={s.margin} min={0} max={500} testId="opts-margin" onChange={v => v !== null && setSettings(x => ({ ...x, margin: v }))} />
-      <div className="wide btn-row">
-        <button type="button" className="btn" onClick={() => { close(); requestAnimationFrame(() => openModal('machine')); }} data-testid="opts-machine"><Icon name="machine" size={16} />{t('quick.machineSettings')}</button>
-        <button type="button" className="btn" onClick={() => { close(); requestAnimationFrame(() => openModal('nest')); }} data-testid="opts-nest"><Icon name="nest" size={16} />{t('dn.openWindow')}</button>
-      </div>
-    </div>
-  );
-}
-
-/** Toolbars, shortcuts and the command search; from the Settings page there is no link back to Settings. */
-export function CustomizeOptions({ inSettings = false }: { inSettings?: boolean }) {
+/** The Standard toolbar, shortcuts and the command search. */
+function CustomizeOptions() {
   const { t } = useT();
   const open = (dialog: 'customize' | 'shortcuts' | 'palette') => uiStore.patch({ dialog: { design: dialog } });
   return (
@@ -124,31 +79,63 @@ export function CustomizeOptions({ inSettings = false }: { inSettings?: boolean 
       <button type="button" className="btn block" onClick={() => open('customize')} data-testid="opts-customize"><Icon name="sliders" size={16} />{t('design.cmd.customize')}</button>
       <button type="button" className="btn block" onClick={() => open('shortcuts')} data-testid="opts-shortcuts"><Icon name="keyboard" size={16} />{t('design.cmd.shortcuts')}</button>
       <button type="button" className="btn block" onClick={() => open('palette')}><Icon name="command" size={16} />{t('design.cmd.palette')}</button>
-      {!inSettings && <button type="button" className="btn block" onClick={() => { close(); go('settings'); }} data-testid="opts-app-settings"><Icon name="gear" size={16} />{t('opts.appSettings')}</button>}
     </div>
+  );
+}
+
+const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(1)} MB`);
+
+/** How much this browser holds, and deleting everything after a confirmation. */
+function StorageOptions() {
+  const { t } = useT();
+  const [usage, setUsage] = useState<string | null>(null);
+  useEffect(() => {
+    navigator.storage?.estimate?.().then(e => {
+      if (e.usage !== undefined && e.quota) setUsage(t('settings.storageUse', { used: size(e.usage), quota: size(e.quota) }));
+    }).catch(() => undefined);
+  }, [t]);
+  const wipe = async () => {
+    if (!await ask({ title: tr('confirm.clear'), body: tr('settings.clearConfirm'), action: tr('confirm.deleteAll'), danger: true })) return;
+    try {
+      await clearAll();
+      projectStore.patch({ profiles: [defaultProfile()] });
+      // Nothing of the cleared documents may be written back, so the empty one is loaded without saving the old one.
+      loadInto(newProject(tr('project.defaultName')), undefined, false);
+      close();
+      go('home');
+      toast(tr('settings.cleared'));
+    } catch (e) { toast(tr('toast.failed', { why: e instanceof Error ? e.message : String(e) }), true); }
+  };
+  return (
+    <>
+      <p data-testid="settings-usage">{usage ?? t('settings.storageUnknown')}</p>
+      <p className="hint">{t('settings.privacy')}</p>
+      <div><button type="button" className="btn danger" onClick={() => void wipe()} data-testid="settings-clear"><Icon name="trash" size={16} />{t('settings.clear')}</button></div>
+    </>
   );
 }
 
 /**
  * Options, arranged like CorelDRAW's Options and Photoshop's Preferences: categories on the left, their settings on
- * the right. Every setting applies at once and is the same one the toolbars and panels change.
+ * the right. Every setting applies at once.
  */
 export function OptionsDialog() {
   const { t } = useT();
   const [cat, setCat] = useState<Category>('workspace');
+  const on = CATEGORIES.find(c => c.id === cat)!;
   return (
     <Modal size="center" wide title={t('opts.title')} icon="gear" testId="design-options" onClose={close}>
       <div className="opts">
         <nav className="opts-cats" aria-label={t('opts.title')} data-scroll-strip>
           {CATEGORIES.map(c => (
             <button key={c.id} type="button" className={cat === c.id ? 'on' : ''} aria-current={cat === c.id ? 'page' : undefined} onClick={() => setCat(c.id)} data-testid={`opts-cat-${c.id}`}>
-              <Icon name={c.icon} size={16} />{t(`opts.cat.${c.id}` as Key)}
+              <Icon name={c.icon} size={16} />{t(c.label)}
             </button>
           ))}
         </nav>
-        <section className="opts-body" aria-label={t(`opts.cat.${cat}` as Key)}>
-          <h3 className="opts-head">{t(`opts.cat.${cat}` as Key)}</h3>
-          {cat === 'workspace' ? <WorkspaceOptions /> : cat === 'page' ? <PageOptions /> : cat === 'text' ? <TextOptions /> : cat === 'production' ? <ProductionOptions /> : <CustomizeOptions />}
+        <section className="opts-body" aria-label={t(on.label)}>
+          <h3 className="opts-head">{t(on.label)}</h3>
+          {cat === 'workspace' ? <WorkspaceOptions /> : cat === 'fonts' ? <FontOptions /> : cat === 'customize' ? <CustomizeOptions /> : <StorageOptions />}
         </section>
       </div>
     </Modal>

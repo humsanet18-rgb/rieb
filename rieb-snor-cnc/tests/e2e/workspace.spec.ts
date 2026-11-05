@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { goTo } from './nav';
+import { goTo, showPanel } from './nav';
 
 async function start(page: Page) {
   await page.goto('/');
@@ -43,54 +43,75 @@ test('toolbox slots hold related tools in flyouts, like CorelDRAW', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('the property bar follows the tool and the selection', async ({ page }) => {
+test('Properties follows the tool and the selection', async ({ page }) => {
   await start(page);
-  // Nothing selected: the page and grid.
-  await expect(page.getByTestId('pb-page-w')).toBeVisible();
+  await showPanel(page);
+  // Nothing selected: the document, with the page size.
+  await expect(page.getByTestId('inspector-title')).toHaveText('Properties');
+  await expect(page.getByTestId('design-page-w')).toBeVisible();
+  // A drawing tool keeps Properties on the document; its own options are on the property bar.
   await page.getByTestId('tool-rect').click();
-  await expect(page.getByTestId('pb-page-w')).toHaveCount(0);
+  await expect(page.getByTestId('design-page-w')).toBeVisible();
   await dragOnCanvas(page, [-80, -40], [40, 40]);
-  // A drawn shape is selected: position, size and shaping.
-  await expect(page.getByTestId('pb-w')).toBeVisible();
-  await page.getByTestId('pb-ratio').click();
-  await page.getByTestId('pb-w').fill('150');
-  await page.getByTestId('pb-w').press('Enter');
-  await expect(page.getByTestId('pb-w')).toHaveValue('150');
+  // The drawn shape is selected: its position and size.
+  await expect(page.getByTestId('design-prop-w')).toBeVisible();
+  await page.getByTestId('tool-pick').click();
+  await expect(page.getByTestId('inspector-title')).toHaveText('Rectangle');
+  await page.getByTestId('design-prop-ratio').click();
+  await page.getByTestId('design-prop-w').fill('150');
+  await page.getByTestId('design-prop-w').press('Enter');
   await expect(page.getByTestId('design-prop-w')).toHaveValue('150');
-  await expect(page.getByTestId('pb-vector.join')).toBeVisible();
   // One undo step for the resize.
   await page.getByTestId('undo').click();
-  await expect(page.getByTestId('pb-w')).not.toHaveValue('150');
-  // Text tool: type settings on the bar.
+  await expect(page.getByTestId('design-prop-w')).not.toHaveValue('150');
+  // Another section for the same selection opens beside it; the canvas is untouched.
+  await page.getByTestId('ins-toggle-curves').click();
+  await expect(page.getByTestId('props-curves')).toContainText('Join');
+  await expect(page.getByTestId('selection-box')).toBeVisible();
+  // Deselecting goes back to the document.
+  await page.getByTestId('design-canvas').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('design-page-w')).toBeVisible();
+  // Text tool: the text and its settings.
   await page.getByTestId('tool-text').click();
-  await expect(page.getByTestId('pb-font')).toHaveValue('rieb-cnc-khmer');
-  await page.getByTestId('pb-height').fill('80');
-  await page.getByTestId('pb-height').press('Enter');
+  await expect(page.getByTestId('tt-font')).toHaveValue('rieb-cnc-khmer');
+  await page.getByTestId('tt-height').fill('80');
+  await page.getByTestId('tt-height').press('Enter');
   await expect(page.getByTestId('tt-height')).toHaveValue('80');
 });
 
-test('Options window: categories on the left, settings apply at once', async ({ page }) => {
+test('Options holds preferences only, in categories, and they apply at once', async ({ page }) => {
   await start(page);
   await page.getByTestId('design-canvas').focus();
   await page.keyboard.press('Control+Alt+o');
   await expect(page.getByTestId('design-options')).toBeVisible();
-  await page.getByTestId('opts-cat-page').click();
-  await page.getByTestId('opts-grid').fill('25');
-  await page.getByTestId('opts-grid').blur();
-  await page.getByTestId('opts-cat-production').click();
-  await page.getByTestId('opts-gap').fill('12');
-  await page.getByTestId('opts-gap').blur();
-  await page.getByTestId('opts-cat-workspace').click();
+  for (const cat of ['fonts', 'customize', 'storage', 'workspace']) {
+    await page.getByTestId(`opts-cat-${cat}`).click();
+    await expect(page.getByTestId(`opts-cat-${cat}`)).toHaveAttribute('aria-current', 'page');
+  }
+  // Values of the document are not here: they have one home in Properties.
+  await expect(page.getByTestId('design-options').locator('[data-testid="opts-grid"], [data-testid="opts-gap"], [data-testid="design-page-w"]')).toHaveCount(0);
+  await page.getByTestId('opts-unit').selectOption('cm');
   await page.getByTestId('opts-mode').selectOption('advanced');
+  await page.getByTestId('opts-strip').check();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('design-options')).toHaveCount(0);
-  await expect(page.getByTestId('opt-grid')).toHaveValue('25');
+  await expect(page.getByTestId('sb-unit')).toHaveValue('cm');
+  await expect(page.getByTestId('design-toolbar')).toBeVisible();
   // Advanced mode shows the extra tools in the Polygon flyout.
   await page.getByTestId('toolslot-polygon').click();
   await expect(page.getByTestId('flyout-tool-spiral')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByTestId('workflow-arrange').click();
-  await expect(page.getByTestId('dn-gap')).toHaveValue('12');
+  // The same window from the Start screen, with the Font Studio and storage.
+  await goTo(page, 'home');
+  await goTo(page, 'settings');
+  await page.getByTestId('opts-cat-fonts').click();
+  await page.getByTestId('settings-font-studio').click();
+  await expect(page.getByTestId('font-studio')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await goTo(page, 'settings');
+  await page.getByTestId('opts-cat-storage').click();
+  await expect(page.getByTestId('settings-clear')).toBeVisible();
 });
 
 test('Arrange letters previews the rows on the canvas and applies them as one undo step', async ({ page }) => {
@@ -105,57 +126,27 @@ test('Arrange letters previews the rows on the canvas and applies them as one un
   await page.getByTestId('tool-pick').click();
   await page.getByTestId('design-canvas').focus();
   await page.keyboard.press('Control+a');
-  await page.getByTestId('pb-layout.arrange').click();
+  const box = await page.getByTestId('selection-box').boundingBox();
+  await page.getByTestId('menu-arrange').click();
+  await page.getByTestId('cmd-layout.arrange').click();
   await expect(page.getByTestId('arrange-panel')).toBeVisible();
   // A preview only: the outlines show, the shapes have not moved.
   await expect(page.getByTestId('arrange-ghost')).toBeVisible();
-  const before = await page.getByTestId('pb-x').inputValue();
   await page.getByTestId('ar-equal').check();
   await page.getByTestId('ar-height').fill('50');
   await page.getByTestId('ar-height').blur();
   await page.getByTestId('ar-colgap').fill('5');
   await page.getByTestId('ar-colgap').blur();
   await expect(page.getByTestId('ar-result')).toContainText('Objects: 2 · rows: 1');
-  await expect(page.getByTestId('pb-x')).toHaveValue(before);
+  expect(await page.getByTestId('selection-box').boundingBox()).toEqual(box);
   await page.getByTestId('ar-apply').click();
   await expect(page.getByTestId('arrange-panel')).toHaveCount(0);
   await expect(page.getByTestId('arrange-ghost')).toHaveCount(0);
-  await expect(page.getByTestId('pb-h')).toHaveValue('50');
+  await expect(page.getByTestId('design-prop-h')).toHaveValue('50');
   // One undo puts both back.
   await page.getByTestId('design-canvas').focus();
   await page.keyboard.press('Control+z');
-  await expect(page.getByTestId('pb-h')).not.toHaveValue('50');
-  expect(errors).toEqual([]);
-});
-
-test('Settings has the same categories and fields as Options, and changes the same settings', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('/');
-  await expect(page.getByTestId('app')).toBeVisible();
-  await page.getByTestId('lang').click();
-  await goTo(page, 'settings');
-  await expect(page.getByTestId('settings')).toBeVisible();
-  // General: language, theme and units.
-  await page.getByTestId('opts-unit').selectOption('cm');
-  await page.getByTestId('settings-cat-page').click();
-  await page.getByTestId('opts-grid').fill('2');
-  await page.getByTestId('opts-grid').blur();
-  // The design workspace now uses cm and the new grid.
-  await goTo(page, 'design');
-  await expect(page.getByTestId('pb-unit')).toHaveValue('cm');
-  await expect(page.getByTestId('opt-grid')).toHaveValue('2');
-  await goTo(page, 'settings');
-  for (const cat of ['fonts', 'production', 'customize', 'storage', 'general']) {
-    await page.getByTestId(`settings-cat-${cat}`).click();
-    await expect(page.getByTestId(`settings-cat-${cat}`)).toHaveAttribute('aria-current', 'page');
-  }
-  await page.getByTestId('settings-cat-fonts').click();
-  await page.getByTestId('settings-font-studio').click();
-  await expect(page.getByTestId('font-studio')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByTestId('settings-cat-storage').click();
-  await expect(page.getByTestId('settings-clear')).toBeVisible();
+  await expect(page.getByTestId('design-prop-h')).not.toHaveValue('50');
   expect(errors).toEqual([]);
 });
 
@@ -164,7 +155,7 @@ test('the Measure tool reads distance and angle in the chosen unit and adds noth
   await page.getByTestId('design-canvas').focus();
   await page.keyboard.press('u');
   await expect(page.getByTestId('tool-measure')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('design-toolbox')).toBeVisible();
+  await expect(page.getByTestId('propbar')).toContainText('Measure');
   // Straight up, with Shift: 90°.
   const box = (await page.getByTestId('design-canvas').boundingBox())!;
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
@@ -183,8 +174,7 @@ test('the Measure tool reads distance and angle in the chosen unit and adds noth
   await expect(page.getByTestId('selection-box')).toHaveCount(0);
   await expect(page.getByTestId('design-page').locator('xpath=..').locator('[data-layer] > *')).toHaveCount(0);
   // The same line in cm reads a tenth.
-  await page.getByTestId('tool-pick').click();
-  await page.getByTestId('pb-unit').selectOption('cm');
+  await page.getByTestId('sb-unit').selectOption('cm');
   await page.getByTestId('design-canvas').focus();
   await page.keyboard.press('u');
   await page.mouse.move(cx, cy);
@@ -226,7 +216,7 @@ test('Check before cutting lists overlaps and open lines, and its fixes clear th
   await expect(page.getByTestId('chk-open')).toContainText('open line: 1');
   // Show selects the objects; the panel stays.
   await page.getByTestId('chk-overlap-select').click();
-  await expect(page.getByTestId('design-status')).toContainText('2 selected');
+  await expect(page.getByTestId('design-selection')).toContainText('2 selected');
   await page.getByTestId('chk-overlap-fix').click();
   await expect(page.getByTestId('chk-overlap')).toHaveCount(0);
   await page.getByTestId('chk-open-fix').click();

@@ -3,10 +3,10 @@ import { useT, type Key } from '../../app/i18n';
 import { Icon, type IconName } from '../../components/icons';
 import { activeLayout, projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
-import { isNarrow, openModal, togglePanel, uiStore } from '../../stores/ui-store';
+import { openModal, showPanel, uiStore } from '../../stores/ui-store';
 import { alignSelection, rotateSelection } from '../geometry/AlignTools';
 import type { AlignMode } from '../nesting/model';
-import { selectAllOnSheet } from './CanvasToolbar';
+import { selectAllOnSheet } from './select';
 
 const ALIGN: { mode: AlignMode; icon: IconName; label: Key; min: number }[] = [
   { mode: 'left', icon: 'alignLeft', label: 'align.left', min: 2 }, { mode: 'center', icon: 'alignCenter', label: 'align.center', min: 2 },
@@ -73,10 +73,7 @@ export function CanvasMenu({ x, y, fit, onClose }: { x: number; y: number; fit: 
       <Item icon="selectAll" label={t('tool.selectAll')} hint="Ctrl+A" disabled={!hasLayout} onClick={selectAllOnSheet} testId="menu-select-all" />
       <Item icon="close" label={t('menu.deselect')} hint="Esc" disabled={!count} onClick={() => uiStore.patch({ selected: [] })} testId="menu-deselect" />
       <Item icon="fit" label={t('canvas.fit')} onClick={fit} testId="menu-fit" />
-      <Item icon="panelRight" label={t('panel.props')} onClick={() => {
-        const s = uiStore.get();
-        if (isNarrow('left')) uiStore.patch({ drawer: 'left' }); else if (!s.panels.left) togglePanel('left');
-      }} testId="menu-props" />
+      <Item icon="panelLeft" label={t('panel.props')} onClick={showPanel} testId="menu-props" />
       <hr />
       <Item icon="sliders" label={t('nestm.open')} onClick={() => openModal('nest')} testId="menu-nesting" />
       <Item icon="path" label={t('toolpath.open')} disabled={!hasLayout} onClick={() => openModal('toolpath')} testId="menu-toolpath" />

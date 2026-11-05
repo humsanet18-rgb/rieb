@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { goTo } from './nav';
+import { goTo, menuCommand } from './nav';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -238,11 +238,14 @@ test('mistakes can be corrected: queue, payment, stock count and customer', asyn
 test('an order links to a cutting project and opens it', async ({ page }) => {
   await start(page);
   await goTo(page, 'import');
+  // Naming a document saves it, even with nothing on it yet, so an order can link to it.
   await page.getByTestId('project-name').fill('Linked job');
-  await expect(page.getByTestId('save-state')).toHaveText('Saved on this device', { timeout: 10_000 });
-  await page.getByTestId('nav-new').click();
+  await page.getByTestId('project-name').press('Enter');
+  await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 10_000 });
+  await menuCommand(page, 'file', 'file.new');
   await expect(page.getByTestId('project-name')).not.toHaveValue('Linked job');
-  await expect(page.getByTestId('save-state')).toHaveText('Saved on this device', { timeout: 10_000 });
+  // The new document is not stored until something is put on it.
+  await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'new');
   await goTo(page, 'shop');
   await addCustomer(page, 'Dara', '011');
   await tab(page, 'orders');
@@ -254,7 +257,8 @@ test('an order links to a cutting project and opens it', async ({ page }) => {
   await page.getByTestId('order-form').getByRole('button', { name: 'Save' }).click();
   await page.getByTestId('open-project').click();
   await expect(page.getByTestId('project-name')).toHaveValue('Linked job');
-  await expect(page.getByTestId('side-panel')).toContainText('Designs');
+  // The job opens in its workspace, with its Properties panel.
+  await expect(page.getByTestId('inspector')).toBeVisible();
 });
 
 test('quotation and invoice PDFs download', async ({ page }) => {
@@ -357,7 +361,8 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768],
         const wide = document.documentElement.scrollWidth - limit;
         const cut = [...document.querySelectorAll('button, input, select, a')].filter(e => {
           const r = e.getBoundingClientRect();
-          if (!r.width || e.closest('details:not([open]), .shop-nav')) return false;
+          // Strips that scroll sideways on purpose: the shop's tabs, the property bar, and the toolbox on phones.
+          if (!r.width || e.closest('details:not([open]), .shop-nav, .propbar, .toolbox')) return false;
           return r.right > limit + 1 || r.left < -1;
         }).map(e => (e as HTMLElement).dataset.testid ?? e.textContent);
         return { wide, cut };

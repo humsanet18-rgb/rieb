@@ -182,7 +182,7 @@ export function Modal({ size, title, subtitle, icon, testId, onClose, busy, onSt
         {blocked && busy && (
           <div className="modal-blocked notice warn" role="alert" data-testid="modal-blocked">
             <Icon name="warn" size={16} /> {t('modal.busy', { what: busy })}
-            {onStop && <button type="button" className="btn" onClick={onStop}>{t('modal.stop')}</button>}
+            {onStop && <button type="button" className="btn" onClick={onStop} data-testid="modal-stop">{t('modal.stop')}</button>}
           </div>
         )}
         {footer && <footer className="modal-foot">{footer}</footer>}

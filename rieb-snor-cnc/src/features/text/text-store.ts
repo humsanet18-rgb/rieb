@@ -45,7 +45,8 @@ export interface TextState extends TextDraft {
 const DRAFT = 'rieb-snor.text';
 /** Drafts saved before Rieb CNC Khmer existed keep their text and sizes but start on the new default font. */
 const DRAFT_VERSION = 2;
-function readDraft(): Partial<TextDraft> & { v?: number } {
+/** `doc` is the document the typed text belongs to; the text never shows in another document. */
+function readDraft(): Partial<TextDraft> & { v?: number; doc?: string } {
   try { return JSON.parse(localStorage.getItem(DRAFT) || '{}'); } catch { return {}; }
 }
 const draft = readDraft();
@@ -76,11 +77,33 @@ export function textProblems(s: TextState): { text: TextProblem | null; settings
   return { text, settings };
 }
 
+/** The document the text in the box was typed for. */
+let draftDoc: string | undefined = draft.doc;
+
+function saveDraft(): void {
+  const { text, fontId, refGlyph, refHeight, align, lineGap, tracking, join } = textStore.get();
+  try { localStorage.setItem(DRAFT, JSON.stringify({ v: DRAFT_VERSION, doc: draftDoc, text, fontId, refGlyph, refHeight, align, lineGap, tracking, join })); } catch { /* the draft is only a convenience */ }
+}
+
 export function editText(part: Partial<TextDraft>): void {
   if (part.fontId && part.fontId !== textStore.get().fontId) markRecent(part.fontId);
+  if (part.text !== undefined) draftDoc = projectStore.get().project.id;
   textStore.patch({ ...part, error: null });
-  const { text, fontId, refGlyph, refHeight, align, lineGap, tracking, join } = textStore.get();
-  try { localStorage.setItem(DRAFT, JSON.stringify({ v: DRAFT_VERSION, text, fontId, refGlyph, refHeight, align, lineGap, tracking, join })); } catch { /* the draft is only a convenience */ }
+  saveDraft();
+}
+
+/**
+ * Another document was opened: the typed text and the Khmer text window's results belong to the previous one, so they
+ * are cleared, unless this is the document the text was typed for (as after a reload). The font, reference letter,
+ * height and spacing are preferences and stay.
+ */
+export function resetTextForDocument(id: string): void {
+  const s = textStore.get();
+  const keep = draftDoc === id;
+  textStore.patch({
+    text: keep ? s.text : '', previewKey: null, acceptedKey: null, addedKey: null, result: null, busy: null, error: null, errorDetail: ''
+  });
+  if (!keep) { draftDoc = id; saveDraft(); }
 }
 
 /** Bundled, then this computer's fonts (exact when read through the browser, else by name), then loaded files. */

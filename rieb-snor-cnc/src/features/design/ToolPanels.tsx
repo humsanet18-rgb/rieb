@@ -1,22 +1,19 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { LengthField, useLength } from '../../app/units';
-import { generate } from '../../app/actions';
 import { useT, type Key } from '../../app/i18n';
-import { Icon, type IconName } from '../../components/icons';
-import { Check, NumberField, SelectField } from '../../components/ui';
+import { Icon } from '../../components/icons';
+import { Check } from '../../components/ui';
 import { findTop } from '../../engines/vector-engine/document';
-import { projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
-import { go, openModal, uiStore } from '../../stores/ui-store';
-import { ClampPanel, setSettings, SheetPanel } from '../nesting/SheetPanel';
+import { openModal } from '../../stores/ui-store';
 import { canOutline } from '../text/outline-fonts';
 import { FontPicker, useTextFontStyle } from '../text/FontPicker';
 import { editText, fontOf, inputKey, MAX_CHARS, MAX_HEIGHT, MAX_TRACKING, MIN_HEIGHT, MIN_TRACKING, scanFonts, textProblems, textStore } from '../text/text-store';
-import { currentDoc, docOf, sendToProduction } from './actions';
+import { currentDoc } from './actions';
 import { command, isEnabled } from './commands';
 import { designStore } from './design-store';
 import { useCommandStates } from './MenuBar';
-import { cancelTextEdit, convertToCurves, refreshPreview, textTool, type TextField } from './text-tool';
+import { cancelTextEdit, convertToCurves, refreshPreview, setTextWidth, textTool, type TextField } from './text-tool';
 
 /** A command as a labelled button; disabled when the command cannot run. */
 export function CmdButton({ id, primary, testId, label }: { id: string; primary?: boolean; testId?: string; label?: Key }) {
@@ -28,24 +25,6 @@ export function CmdButton({ id, primary, testId, label }: { id: string; primary?
       title={c.keys ? `${t(label ?? c.label)} (${c.keys})` : undefined}>
       {c.icon && <Icon name={c.icon} size={16} />}{t(label ?? c.label)}
     </button>
-  );
-}
-
-/** A titled block of the properties panel. `flash` briefly marks it when a toolbox button jumped here. */
-export function Section({ title, icon, children, testId, flash }: { title: string; icon: IconName; children: ReactNode; testId?: string; flash?: number }) {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!flash || !ref.current) return;
-    ref.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    ref.current.classList.remove('flash-section');
-    void ref.current.offsetWidth;
-    ref.current.classList.add('flash-section');
-  }, [flash]);
-  return (
-    <section ref={ref} className="props-section" data-testid={testId}>
-      <h3 className="props-section-head"><Icon name={icon} size={15} />{title}</h3>
-      {children}
-    </section>
   );
 }
 
@@ -111,7 +90,9 @@ export function TextToolPanel() {
         <LengthField label={t('tt.height')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="tt-height"
           onChange={v => { if (v !== null) editText({ refHeight: v }); }} />
       </div>
-      <p className="ref-explain"><Icon name="ruler" size={16} /><span>{t('text.refHint', { glyph: s.refGlyph.trim() || 'ក', h: s.refHeight })}</span></p>
+      <p className="ref-explain"><Icon name="ruler" size={16} /><span>{t('text.refHint', { glyph: s.refGlyph.trim() || 'ក', h: L.show(s.refHeight) })}</span></p>
+      {r && <LengthField label={t('ins.text.width')} value={Math.round(r.width * 100) / 100} min={1} max={100000} step={1} testId="tt-width" tip={t('ins.text.widthTip')}
+        onChange={v => { if (v !== null) setTextWidth(v); }} />}
       <div className="field wide">
         <span className="label-row"><span id="tt-align-label">{t('tt.align')}</span></span>
         <div className="segmented tt-row" role="radiogroup" aria-labelledby="tt-align-label">
@@ -153,102 +134,6 @@ export function TextToolPanel() {
           <Icon name="curves" size={16} />{tool.busy ? t('tt.converting') : t(editing ? 'tt.update' : 'tt.convert')}
         </button>
         {editing && <button type="button" className="btn block" onClick={() => { cancelTextEdit(); designStore.patch({ tool: 'pick' }); }} data-testid="tt-cancel-edit">{t('tt.cancelEdit')}</button>}
-      </div>
-    </div>
-  );
-}
-
-/** Curve operations on what is selected. */
-export function CurvesSection({ flash }: { flash?: number }) {
-  const { t } = useT();
-  return (
-    <Section title={t('tb.cat.vector')} icon="curves" testId="props-curves" flash={flash}>
-      <div className="btn-row">
-        <CmdButton id="vector.join" /><CmdButton id="vector.separate" /><CmdButton id="vector.clean" />
-        <CmdButton id="edit.duplicate" /><CmdButton id="edit.delete" />
-      </div>
-      <p className="hint small">{t('design.join.hint')}</p>
-    </Section>
-  );
-}
-
-export function AlignSection({ flash }: { flash?: number }) {
-  const { t } = useT();
-  const ids = ['arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight', 'arrange.alignTop', 'arrange.alignMiddle', 'arrange.alignBottom', 'arrange.distributeH', 'arrange.distributeV'];
-  useCommandStates(ids);
-  return (
-    <Section title={t('design.cmd.alignPanel')} icon="alignCenter" testId="props-align" flash={flash}>
-      <div className="icon-row" role="group" aria-label={t('design.cmd.alignPanel')}>
-        {ids.map(id => {
-          const c = command(id)!;
-          return (
-            <button key={id} type="button" className="tb-btn" disabled={!isEnabled(c)} onClick={c.run} title={t(c.label)} aria-label={t(c.label)} data-testid={`prop-${id}`}>
-              <Icon name={c.icon!} />
-            </button>
-          );
-        })}
-      </div>
-      <div className="btn-row"><CmdButton id="arrange.centerPage" /><CmdButton id="layout.arrange" /></div>
-    </Section>
-  );
-}
-
-/** What the selection becomes: an SVG file, or pieces for nesting. */
-export function OutputSection() {
-  const { t } = useT();
-  return (
-    <Section title={t('tt.output')} icon="send" testId="props-output">
-      <div className="btn-row">
-        <CmdButton id="file.exportSvg" testId="prop-export-svg" label="tt.exportSvg" />
-        <CmdButton id="cnc.check" testId="design-prop-check" />
-        <CmdButton id="cnc.send" primary testId="design-prop-send" label="tt.addToNesting" />
-      </div>
-    </Section>
-  );
-}
-
-/** Sends the page (or selection) to production and nests it, then shows the result. */
-export async function sendAndNest(): Promise<void> {
-  if (!sendToProduction()) return;
-  go('nest');
-  await generate();
-}
-
-/** Foam sheet, gaps and arrangement for nesting, without leaving the Design workspace. Clamps and search time are under Advanced. */
-export function NestingPanel() {
-  const { t } = useT();
-  const s = useStore(projectStore, st => st.project.settings);
-  const designs = useStore(projectStore, st => st.project.designs.length);
-  const items = useStore(projectStore, st => docOf(st.project).layers.reduce((n, l) => n + l.items.length, 0));
-  const job = useStore(uiStore, st => st.job);
-  return (
-    <div className="props-body" data-testid="nesting-panel">
-      <p className="hint">{t('dn.hint')}</p>
-      <Section title={t('card.sheet')} icon="ruler"><SheetPanel /></Section>
-      <Section title={t('card.arrange')} icon="nest">
-        <div className="fields">
-          <NumberField label={t('nest.gap')} value={s.gap} min={0} max={200} testId="dn-gap" tip={t('tip.gap')} onChange={v => { if (v !== null) setSettings(x => ({ ...x, gap: v })); }} />
-          <SelectField label={t('nest.arrange')} value={s.mode === 'auto' ? s.arrange : 'free'} testId="dn-arrange"
-            onChange={a => setSettings(x => ({ ...x, mode: 'auto', arrange: a, cut: a === 'rows' ? { ...x.cut, order: 'rows' } : x.cut }))}
-            options={[{ value: 'free', label: t('nest.arrange.free') }, { value: 'rows', label: t('nest.arrange.rows') }]} />
-          {s.arrange === 'rows' && <NumberField label={t('nest.tolerance')} value={s.rows.tolerance} min={0} max={1000} testId="dn-tolerance" tip={t('tip.tolerance')}
-            onChange={v => { if (v !== null) setSettings(x => ({ ...x, rows: { ...x.rows, tolerance: v } })); }} />}
-        </div>
-        {s.mode !== 'auto' && <p className="hint small">{t('dn.modeNote', { mode: t(`nest.mode.${s.mode}`) })}</p>}
-      </Section>
-      <details className="advanced">
-        <summary>{t('tt.advanced')}</summary>
-        <div className="advanced-body">
-          <p className="hint">{t('tip.corners')}</p>
-          <ClampPanel />
-          <button type="button" className="link" onClick={() => openModal('nest')} data-testid="dn-open-window">{t('dn.openWindow')}</button>
-        </div>
-      </details>
-      <div className="props-actions">
-        <button type="button" className="btn primary block" disabled={!!job || (!items && !designs)} onClick={() => void (items ? sendAndNest() : (go('nest'), generate()))} data-testid="dn-nest">
-          <Icon name="nest" size={16} />{t(items ? 'dn.sendNest' : 'dn.nest')}
-        </button>
-        <button type="button" className="btn block" onClick={() => designStore.patch({ panel: null })} data-testid="dn-close">{t('dn.close')}</button>
       </div>
     </div>
   );

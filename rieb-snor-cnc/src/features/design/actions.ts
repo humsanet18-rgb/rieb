@@ -9,7 +9,7 @@ import {
 } from '../../engines/vector-engine/document';
 import type { VectorDocument, VItem, VLayer, VStyle } from '../../engines/vector-engine/types';
 import { cleanBaseName, saveFile } from '../../services/download';
-import { commit, projectStore } from '../../stores/project-store';
+import { commit, projectStore, isCurrent, sessionToken } from '../../stores/project-store';
 import { toast } from '../../stores/ui-store';
 import type { Matrix } from '../../types/geometry';
 import type { Project } from '../../types/project';
@@ -286,9 +286,13 @@ export function exportSvg(): void {
 
 /** Reads SVG files onto the page as editable objects, one object per file. */
 export async function importSvgFiles(files: File[]): Promise<void> {
+  const token = sessionToken();
   for (const file of files) {
     try {
-      const parsed = parseSvg(await file.text());
+      const text = await file.text();
+      // Reading is asynchronous: if another document was opened meanwhile, this file does not go into it.
+      if (!isCurrent(token)) return;
+      const parsed = parseSvg(text);
       if (!parsed.shapes.length) { toast(tr('design.import.empty', { name: file.name }), true); continue; }
       const item = polygonsToItem(parsed.shapes, file.name.replace(/\.svg$/i, ''));
       addItem(item);

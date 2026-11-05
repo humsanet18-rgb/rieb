@@ -1,6 +1,6 @@
 import { generate } from '../../app/actions';
 import { findTop } from '../../engines/vector-engine/document';
-import { activeLayout, projectStore } from '../../stores/project-store';
+import { activeLayout, isCurrent, projectStore, sessionToken } from '../../stores/project-store';
 import { Store } from '../../stores/store';
 import { currentDoc, sendToProduction } from '../design/actions';
 import { designStore } from '../design/design-store';
@@ -39,10 +39,12 @@ export async function finishText(): Promise<boolean> {
   const typed = textStore.get().text.trim().length > 0;
   if (typed && !textIsSent()) {
     quickStore.patch({ busy: true });
+    const token = sessionToken();
     const { item } = quickStore.get();
     if (item && findTop(currentDoc(), item)) textTool.patch({ editing: item });
     else textTool.patch({ editing: null, at: [20, 20] });
     const ok = await convertToCurves();
+    if (!isCurrent(token)) return false;
     const id = designStore.get().selected[0] ?? null;
     if (ok && id) {
       quickStore.patch({ item: id });

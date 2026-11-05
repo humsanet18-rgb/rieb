@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseTap } from '../../src/engines/gcode-engine/tap';
 import { readZip } from '../../src/engines/export/zip';
-import { apply, goTo, openNesting } from './nav';
+import { apply, goTo, menuCommand, openNesting } from './nav';
 
 const samples = join(process.cwd(), 'public', 'samples');
 const sample = (name: string) => join(samples, name);
@@ -23,8 +23,11 @@ async function start(page: Page) {
   await page.getByTestId('lang').click();
   await expect(page.getByTestId('home')).toBeVisible();
   await goTo(page, 'import');
-  await expect(page.getByTestId('side-panel')).toContainText('Designs');
+  await expect(page.getByTestId('cut-pieces')).toBeVisible();
 }
+
+/** The nesting window; its controls are also in the panel behind it. */
+const nest = (page: Page) => page.getByTestId('nest-modal');
 
 async function importSample(page: Page, name = 'block-letters.svg') {
   await page.getByTestId('file-input').setInputFiles(sample(name));
@@ -34,9 +37,9 @@ async function importSample(page: Page, name = 'block-letters.svg') {
 /** Runs nesting in its window and applies the result. */
 async function generate(page: Page) {
   await openNesting(page);
-  await page.getByTestId('seconds').selectOption('3');
-  await page.getByTestId('generate').click();
-  await expect(page.getByTestId('generate')).toBeEnabled({ timeout: 30_000 });
+  await nest(page).getByTestId('seconds').selectOption('3');
+  await nest(page).getByTestId('generate').click();
+  await expect(nest(page).getByTestId('generate')).toBeEnabled({ timeout: 30_000 });
   await apply(page);
   await expect(page.getByTestId('stat-sheets')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('stat-cut')).not.toHaveText(/^0\.00/, { timeout: 30_000 });
@@ -116,11 +119,12 @@ test('stale layouts are flagged and machine files stay blocked until reviewed ag
   await importSample(page);
   await generate(page);
   await openNesting(page);
-  await page.getByTestId('gap').fill('12');
-  await page.getByTestId('gap').blur();
-  await expect(page.getByTestId('stale')).toBeVisible();
+  await nest(page).getByTestId('gap').fill('12');
+  await nest(page).getByTestId('gap').blur();
+  await expect(nest(page).getByTestId('stale')).toBeVisible();
   await goTo(page, 'export');
-  await expect(page.getByTestId('stale-summary')).toBeVisible();
+  await expect(page.getByTestId('cut-nesting')).toHaveAttribute('data-state', 'stale');
+  await expect(page.getByTestId('next-step')).toContainText('again');
   await page.getByTestId('confirm').check();
   await goTo(page, 'machine');
   await page.getByTestId('tab-wire').click();
@@ -187,7 +191,7 @@ test('project backup restores in a clean browser and bad backups are refused', a
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const clean = await context.newPage();
   await start(clean);
-  await clean.getByTestId('nav-open').click();
+  await menuCommand(clean, 'file', 'file.open');
   await clean.getByTestId('project-input').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"other"}') });
   await expect(clean.getByTestId('project-error')).toBeVisible();
   await clean.getByTestId('project-input').setInputFiles({ name: 'p.rieb-snor.json', mimeType: 'application/json', buffer: readFileSync(path) });
@@ -220,11 +224,11 @@ test('cancelling stops a long search', async ({ page }) => {
   await start(page);
   await importSample(page);
   await openNesting(page);
-  await page.getByTestId('seconds').selectOption('60');
-  await page.getByTestId('generate').click();
-  await expect(page.getByTestId('cancel')).toBeVisible();
-  await page.getByTestId('cancel').click();
-  await expect(page.getByTestId('generate')).toBeEnabled();
+  await nest(page).getByTestId('seconds').selectOption('60');
+  await nest(page).getByTestId('generate').click();
+  await expect(nest(page).getByTestId('cancel')).toBeVisible();
+  await nest(page).getByTestId('cancel').click();
+  await expect(nest(page).getByTestId('generate')).toBeEnabled();
   await expect(page.getByTestId('stat-sheets')).toHaveCount(0);
 });
 
@@ -232,8 +236,8 @@ test('keep-position mode cuts each file where it was drawn', async ({ page }) =>
   await start(page);
   await page.getByTestId('file-input').setInputFiles([sample('block-letters.svg'), sample('mixed-shapes.svg')]);
   await openNesting(page);
-  await page.getByTestId('mode-keep').check();
-  await page.getByTestId('generate').click();
+  await nest(page).getByTestId('mode-keep').check();
+  await nest(page).getByTestId('generate').click();
   await expect(page.getByTestId('stat-sheets')).toHaveText('2', { timeout: 20_000 });
   await apply(page);
   await expect(page.getByTestId('sheet-label')).toContainText('1 / 2');
@@ -245,7 +249,7 @@ test('manual mode moves a piece by dragging and undo restores it', async ({ page
   await start(page);
   await importSample(page);
   await openNesting(page);
-  await page.getByTestId('mode-manual').check();
+  await nest(page).getByTestId('mode-manual').check();
   await generate(page);
   await page.getByTestId('layers').click();
   await page.getByTestId('layer-toolpath').uncheck();
@@ -272,11 +276,14 @@ test('manual mode moves a piece by dragging and undo restores it', async ({ page
 
 test('language and theme persist, Khmer renders, no broken layout at tablet width', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('nav-import')).toContainText('រូបរចនា');
-  await page.getByTestId('theme').click();
+  await expect(page.getByTestId('menu-file')).toContainText('ឯកសារ');
+  // Dark is the default; the View menu switches the theme and the choice is kept.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByTestId('menu-view').click();
+  await page.getByTestId('cmd-view.theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.setViewportSize({ width: 820, height: 1100 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -294,8 +301,8 @@ test('works offline after the first visit', async ({ page, context }) => {
   await page.getByTestId('lang').click();
   await page.getByTestId('file-input').setInputFiles(sample('block-letters.svg'));
   await openNesting(page);
-  await page.getByTestId('seconds').selectOption('3');
-  await page.getByTestId('generate').click();
+  await nest(page).getByTestId('seconds').selectOption('3');
+  await nest(page).getByTestId('generate').click();
   await expect(page.getByTestId('stat-sheets')).toBeVisible({ timeout: 30_000 });
   await context.setOffline(false);
 });
@@ -303,12 +310,12 @@ test('works offline after the first visit', async ({ page, context }) => {
 test('the editor plays the path in step with the G-code', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
-  await page.getByTestId('nav-editor').click();
+  await goTo(page, 'editor');
   await expect(page.getByTestId('editor-empty')).toBeVisible();
   await goTo(page, 'import');
   await importSample(page);
   await generate(page);
-  await page.getByTestId('nav-editor').click();
+  await goTo(page, 'editor');
   const current = page.getByTestId('gcode-current');
   await expect(current).toContainText('N00020 G1');
   await expect(page.getByTestId('motion-piece')).toHaveText('—');
@@ -343,26 +350,28 @@ test('same-height rows are cut one row at a time and the file changes with the o
   await start(page);
   await importSample(page, 'mixed-shapes.svg');
   await openNesting(page);
-  await page.getByTestId('arrange-rows').check();
-  await expect(page.getByTestId('rotation')).toHaveCount(0);
-  await page.getByTestId('generate').click();
+  await nest(page).getByTestId('arrange-rows').check();
+  await expect(nest(page).getByTestId('rotation')).toHaveCount(0);
+  await nest(page).getByTestId('generate').click();
   await expect(page.getByTestId('stat-sheets')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('stat-cut')).not.toHaveText(/^0\.00/, { timeout: 30_000 });
   await apply(page);
 
-  await page.getByTestId('nav-editor').click();
-  await expect(page.getByTestId('cut-order')).toHaveValue('rows');
+  // The cut order and the return home are path settings; the simulation shows what they change.
+  await goTo(page, 'editor');
   const home = await page.getByTestId('motion').textContent();
+  await goTo(page, 'path');
+  await expect(page.getByTestId('cut-order')).toHaveValue('rows');
   await page.getByTestId('return-home').uncheck();
   await expect(page.getByTestId('no-return')).toBeVisible();
-  await expect(page.getByTestId('motion')).not.toHaveText(home!, { timeout: 10_000 });
-  await goTo(page, 'path');
   await expect(page.getByTestId('review-summary')).toContainText('No errors');
+  await goTo(page, 'editor');
+  await expect(page.getByTestId('motion')).not.toHaveText(home!, { timeout: 10_000 });
 
   await expect(page.getByTestId('save-state')).toContainText('Saved', { timeout: 5000 });
   await page.reload();
   await expect(page.getByTestId('app')).toBeVisible();
-  await page.getByTestId('nav-editor').click();
+  await goTo(page, 'path');
   await expect(page.getByTestId('return-home')).not.toBeChecked();
   expect(errors).toEqual([]);
 });

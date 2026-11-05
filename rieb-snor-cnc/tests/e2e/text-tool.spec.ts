@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { menuCommand, view } from './nav';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -47,7 +48,8 @@ test('the built-in Rieb CNC Khmer font loads and draws Khmer', async ({ page }) 
 test('Text tool: Khmer text → reference height → convert → exact SVG, in a few steps', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
-  await page.getByTestId('home-text').click();
+  // New starts a document with the Text tool and its text box in Properties.
+  await page.getByTestId('start-new').click();
   await expect(page.getByTestId('design-workspace')).toBeVisible();
   await expect(page.getByTestId('text-tool-panel')).toBeVisible();
   await expect(page.getByTestId('tool-text')).toHaveAttribute('aria-pressed', 'true');
@@ -56,7 +58,8 @@ test('Text tool: Khmer text → reference height → convert → exact SVG, in a
   await expect(page.getByTestId('tt-glyph')).toHaveValue('ក');
   await expect(page.getByTestId('tt-height')).toHaveValue('120');
   await expect(page.getByTestId('tt-method')).toHaveClass(/ok/);
-  await expect(page.getByTestId('next-action')).toHaveAttribute('data-step', 'create');
+  // The property bar holds the same command: Convert to curves.
+  await expect(page.getByTestId('pb-text.convert')).toBeVisible();
 
   await typeText(page, 'សួស្តី', 120);
   const [w, h] = await shownSize(page);
@@ -72,7 +75,8 @@ test('Text tool: Khmer text → reference height → convert → exact SVG, in a
   // The object's size is the previewed size.
   expect(Math.abs(+(await page.getByTestId('design-prop-w').inputValue()) - w)).toBeLessThan(0.1);
 
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('prop-export-svg').click()]);
+  // File → Export SVG writes the selected curves on a page of their own size.
+  const [file] = await Promise.all([page.waitForEvent('download'), menuCommand(page, 'file', 'file.exportSvg')]);
   const svg = await readFile((await file.path())!, 'utf8');
   const sw = +svg.match(/width="([\d.]+)mm"/)![1], sh = +svg.match(/height="([\d.]+)mm"/)![1];
   expect(Math.abs(sw - w)).toBeLessThan(0.1);
@@ -90,7 +94,7 @@ test('Text tool: Khmer text → reference height → convert → exact SVG, in a
 test('text curves can be edited again, joined, cleaned and sent to nesting', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
-  await page.getByTestId('home-text').click();
+  await page.getByTestId('start-new').click();
   await typeText(page, 'រៀបអក្សរ CNC\nកិច្ចការរចនាអក្សរខ្មែរ', 60);
   await page.getByTestId('tt-align-center').check();
   await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready');
@@ -100,7 +104,8 @@ test('text curves can be edited again, joined, cleaned and sent to nesting', asy
   await expect(items(page)).toHaveCount(1);
 
   // Edit: the panel comes back with the text, and updating replaces the curves in place.
-  await page.getByTestId('design-prop-edit-text').click();
+  // Edit text is on the property bar while text curves are selected.
+  await page.getByTestId('pb-text.edit').click();
   await expect(page.getByTestId('tt-text')).toHaveValue('រៀបអក្សរ CNC\nកិច្ចការរចនាអក្សរខ្មែរ');
   await expect(page.getByTestId('tt-cancel-edit')).toBeVisible();
   await page.getByTestId('tt-height').fill('50');
@@ -120,18 +125,21 @@ test('text curves can be edited again, joined, cleaned and sent to nesting', asy
   const pieces = await items(page).count();
   expect(pieces).toBeGreaterThan(10);
 
-  // The nesting panel in the Design workspace sends and nests.
-  await page.getByTestId('workflow-arrange').click();
-  await expect(page.getByTestId('nesting-panel')).toBeVisible();
-  await page.getByTestId('dn-nest').click();
-  await expect(page.getByTestId('workflow-nest')).toHaveAttribute('data-state', 'done', { timeout: 60_000 });
-  await expect(page.getByTestId('workflow-convert')).toHaveAttribute('data-state', 'done');
+  // Send to production takes the pieces to Nest & Cut, where the next step nests them.
+  await page.getByTestId('design-canvas').focus();
+  await page.keyboard.press('Control+a');
+  await page.getByTestId('pb-cnc.send').click();
+  await expect(page.getByTestId('cut-pieces')).toHaveAttribute('data-state', 'done');
+  await page.getByTestId('next-step').click();
+  await expect(page.getByTestId('cut-nesting')).toHaveAttribute('data-state', 'done', { timeout: 60_000 });
+  await view(page, 'design');
+  await expect(items(page)).toHaveCount(pieces);
   expect(errors).toEqual([]);
 });
 
 test('missing letters are named, not silently dropped', async ({ page }) => {
   await start(page);
-  await page.getByTestId('home-text').click();
+  await page.getByTestId('start-new').click();
   await page.getByTestId('tt-text').fill('ក你');
   await expect(page.getByTestId('tt-error')).toContainText('你', { timeout: 30_000 });
   await page.getByTestId('tt-convert').click();
@@ -143,7 +151,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 768], [1024, 76
   test(`Text tool fits without sideways scrolling at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await start(page);
-    await page.getByTestId('home-text').click();
+    await page.getByTestId('start-new').click();
     await expect(page.getByTestId('text-tool-panel')).toBeVisible();
     await page.getByTestId('tt-text').fill('សួស្តី');
     await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });

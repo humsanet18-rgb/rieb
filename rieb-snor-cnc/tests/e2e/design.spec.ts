@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { apply, closeModals, goTo, openNesting } from './nav';
+import { apply, closeModals, goTo, menuCommand, openNesting, showPanel, view } from './nav';
 
 const sample = (name: string) => join(process.cwd(), 'public', 'samples', name);
 
@@ -18,6 +18,7 @@ async function start(page: Page) {
   await expect(page.getByTestId('home')).toBeVisible();
   await goTo(page, 'design');
   await expect(page.getByTestId('design-workspace')).toBeVisible();
+  await page.getByTestId('tool-pick').click();
 }
 
 const items = (page: Page) => page.getByTestId('design-canvas').locator('path.v-item');
@@ -61,12 +62,11 @@ test('draws shapes, edits them by number and keyboard, groups, and undoes', asyn
   const errors = watchErrors(page);
   await start(page);
   // A project from before the Design workspace opens with an empty page the size of its foam sheet.
-  await page.getByTestId('tab-page').click();
+  // With nothing selected Properties shows the document: the page settings.
   const sheetW = await page.getByTestId('design-page-w').inputValue();
   expect(Number(sheetW)).toBeGreaterThan(0);
   await expect(page.getByTestId('design-page-sheet')).toBeDisabled();
-  await page.getByTestId('tab-object').click();
-  await expect(page.getByTestId('design-props-empty')).toBeVisible();
+  await expect(page.getByTestId('props-document')).toBeVisible();
 
   await draw(page, 'rect', [-120, -60], [20, 40]);
   await expect(items(page)).toHaveCount(1);
@@ -91,8 +91,7 @@ test('draws shapes, edits them by number and keyboard, groups, and undoes', asyn
   await expect(page.getByTestId('design-prop-x')).toHaveValue('51');
   await expect(page.getByTestId('design-prop-y')).toHaveValue('70');
 
-  // Rotating 90° swaps width and height.
-  // Quarter turns and mirrors are on the property bar.
+  // Rotating 90° swaps width and height. Quarter turns and mirrors are on the property bar.
   await page.getByTestId('pb-object.rotateCw').click();
   await expect(page.getByTestId('design-prop-w')).toHaveValue('100');
   await expect(page.getByTestId('design-prop-h')).toHaveValue('200');
@@ -218,20 +217,27 @@ test('send to production nests the drawn shapes; sending again replaces the desi
   await draw(page, 'line', [-150, 60], [100, 60]);
   await page.getByTestId('design-canvas').focus();
   await page.keyboard.press('Control+a');
-  await page.getByTestId('tb-cnc.send').click();
+  await page.getByTestId('pb-cnc.send').click();
   await expect(page.getByTestId('toast')).toContainText('added to production: 2 pieces');
   await expect(page.getByTestId('toast')).toContainText('1 open lines were left out');
+  // Nesting is the next step, so the view moves on to it.
+  await expect(page.getByTestId('canvas')).toBeVisible();
+  await expect(page.getByTestId('ins-toggle-nesting')).toHaveAttribute('aria-expanded', 'true');
 
   // Sending the same objects again updates the design instead of adding a copy.
-  await page.getByTestId('tb-cnc.send').click();
+  await view(page, 'design');
+  await page.getByTestId('design-canvas').focus();
+  await page.keyboard.press('Control+a');
+  await page.getByTestId('pb-cnc.send').click();
   await expect(page.getByTestId('toast')).toContainText('updated in production');
 
   await goTo(page, 'import');
   await expect(page.getByTestId('design-list').locator('li')).toHaveCount(1);
   await openNesting(page);
-  if (await page.getByTestId('seconds').isVisible()) await page.getByTestId('seconds').selectOption('3');
-  await page.getByTestId('generate').click();
-  await expect(page.getByTestId('generate')).toBeEnabled({ timeout: 30_000 });
+  const nest = page.getByTestId('nest-modal');
+  if (await nest.getByTestId('seconds').isVisible()) await nest.getByTestId('seconds').selectOption('3');
+  await nest.getByTestId('generate').click();
+  await expect(nest.getByTestId('generate')).toBeEnabled({ timeout: 30_000 });
   await apply(page);
   await expect(page.getByTestId('stat-cut')).not.toHaveText(/^0\.00/, { timeout: 30_000 });
 
@@ -260,13 +266,14 @@ test('imports SVG onto the page and keeps the drawing after a reload', async ({ 
 test('every enabled menu command runs without an error', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
-  // Advanced mode shows every command.
-  await page.getByTestId('tab-page').click();
-  await page.getByTestId('design-mode-advanced').check();
-  await page.getByTestId('tab-object').click();
+  // Advanced mode shows every command; it is a preference, in Options.
+  await goTo(page, 'settings');
+  await page.getByTestId('opts-cat-workspace').click();
+  await page.getByTestId('opts-mode').selectOption('advanced');
+  await closeModals(page);
   const skip = new Set(['file.new', 'file.importSvg']);
-  const menus = await page.getByTestId('design-menubar').locator('[data-testid^="menu-"]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.testid!).filter(id => !id.startsWith('menu-pop')));
-  expect(menus.length).toBe(12);
+  const menus = await page.getByTestId('design-menubar').locator('[role="menuitem"][aria-haspopup]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.testid!));
+  expect(menus.length).toBe(9);
   let ran = 0;
   for (const menu of menus) {
     const ids = await (async () => {
@@ -296,6 +303,9 @@ test('every enabled menu command runs without an error', async ({ page }) => {
         ran++;
       } else await page.keyboard.press('Escape');
       await closeModals(page);
+      // Focus mode leaves only the canvas; leave it so the next round can draw with the toolbox.
+      const exit = page.getByTestId('design-focus-exit');
+      if (await exit.isVisible()) await exit.click();
     }
   }
   expect(ran).toBeGreaterThan(50);
@@ -316,22 +326,24 @@ test('command palette, shortcuts list and toolbar customizing', async ({ page })
   await expect(page.getByTestId('design-palette')).toBeHidden();
   await expect(page.getByTestId('design-prop-kind')).toContainText('Group');
 
-  await page.getByTestId('menu-tools').click();
-  await page.getByTestId('cmd-tools.shortcuts').click();
+  await menuCommand(page, 'help', 'tools.shortcuts');
   await expect(page.getByTestId('design-shortcuts')).toContainText('Ctrl+G');
   await closeModals(page);
 
+  // The Standard toolbar is off by default; the Window menu shows it.
+  await expect(page.getByTestId('design-toolbar')).toHaveCount(0);
+  await menuCommand(page, 'window', 'window.strip');
   await expect(page.getByTestId('tb-cnc.export')).toBeVisible();
   await page.getByTestId('tb-customize').click();
   await page.getByTestId('customize-remove-cnc.export').click();
-  await page.getByTestId('customize-add-object.flipH').click();
+  await page.getByTestId('customize-add-object.group').click();
   await page.getByTestId('customize-done').click();
   await expect(page.getByTestId('tb-cnc.export')).toHaveCount(0);
-  await expect(page.getByTestId('tb-object.flipH')).toBeVisible();
+  await expect(page.getByTestId('tb-object.group')).toBeVisible();
   // The toolbar is remembered on this device.
   await page.reload();
   await goTo(page, 'design');
-  await expect(page.getByTestId('tb-object.flipH')).toBeVisible();
+  await expect(page.getByTestId('tb-object.group')).toBeVisible();
   await page.getByTestId('tb-customize').click();
   await page.getByTestId('customize-reset').click();
   await page.getByTestId('customize-done').click();
@@ -354,62 +366,74 @@ test('menu bar works from the keyboard', async ({ page }) => {
   await expect(page.getByTestId('menu-edit')).toBeFocused();
 });
 
-test('the canvas gets the room: compact dock, closable and resizable panel, focus mode', async ({ page }) => {
+test('the canvas gets the room: tools on the left, Properties on the right, foldable and resizable, focus mode', async ({ page }) => {
   const errors = watchErrors(page);
   await start(page);
-  const canvasWidth = async () => (await page.getByTestId('design-canvas').boundingBox())!.width;
+  const canvas = async () => (await page.getByTestId('design-canvas').boundingBox())!;
   const zoom = () => page.getByTestId('design-zoom').innerText();
-  // The dock is icons only while designing; the six job steps stay in view so the next step is always visible.
-  expect((await page.getByTestId('rail').boundingBox())!.width).toBeLessThan(70);
-  await expect(page.getByTestId('workflow')).toBeVisible();
-  await expect(page.getByTestId('next-action')).toBeVisible();
+  // The tools are one narrow column on the left; Properties on the right, with the canvas between them.
+  const tools = (await page.getByTestId('toolbox').boundingBox())!;
+  expect(tools.width).toBeLessThan(70);
+  const panel = (await page.getByTestId('inspector').boundingBox())!;
+  const c0 = await canvas();
+  expect(tools.x + tools.width).toBeLessThanOrEqual(c0.x + 1);
+  expect(panel.x).toBeGreaterThanOrEqual(c0.x + c0.width - 1);
+  expect(panel.x + panel.width).toBeGreaterThan(1440 - 4);
 
-  const w0 = await canvasWidth(), z0 = await zoom();
-  await page.getByTestId('design-props-close').click();
-  await expect(page.getByTestId('design-props-strip')).toBeVisible();
-  expect(await canvasWidth()).toBeGreaterThan(w0 + 200);
+  const z0 = await zoom();
+  await page.getByTestId('hide-panel').click();
+  await expect(page.getByTestId('inspector')).toBeHidden();
+  expect((await canvas()).width).toBeGreaterThan(c0.width + 200);
   // The page was fitted and not touched, so it refits to the wider canvas.
   await expect.poll(zoom).not.toBe(z0);
-  await page.getByTestId('props-open-layers').click();
+  // The Window menu brings the panel back, with the layers section it was asked for.
+  await menuCommand(page, 'window', 'window.layers');
+  await expect(page.getByTestId('inspector')).toBeVisible();
   await expect(page.getByTestId('design-layers')).toBeVisible();
 
-  // Dragging the panel's edge widens it, within limits; the width is remembered.
-  const handle = (await page.getByTestId('design-props-resize').boundingBox())!;
-  await page.mouse.move(handle.x + 4, handle.y + 200);
+  // Dragging the panel's left edge widens it, within limits; the width is remembered.
+  const handle = (await page.getByTestId('dock-resize').boundingBox())!;
+  await page.mouse.move(handle.x + 3, handle.y + 200);
   await page.mouse.down();
-  await page.mouse.move(handle.x - 96, handle.y + 200, { steps: 4 });
+  await page.mouse.move(handle.x - 77, handle.y + 200, { steps: 4 });
   await page.mouse.up();
-  await expect(page.getByTestId('design-props-resize')).toHaveAttribute('aria-valuenow', '380');
+  await expect(page.getByTestId('dock-resize')).toHaveAttribute('aria-valuenow', '380');
   await page.reload();
   await goTo(page, 'design');
-  await expect(page.getByTestId('design-props-resize')).toHaveAttribute('aria-valuenow', '380');
+  await expect(page.getByTestId('dock-resize')).toHaveAttribute('aria-valuenow', '380');
 
-  // Focus mode: only the menu, tools and canvas remain; F9 or the button brings the panels back.
-  const w1 = await canvasWidth();
+  // Focus mode: only the menus and the canvas remain; the tool keys still work, and Esc or the button ends it.
+  const w1 = (await canvas()).width;
   await page.getByTestId('design-canvas').focus();
   await page.keyboard.press('F9');
-  await expect(page.getByTestId('design-props')).toHaveCount(0);
-  await expect(page.getByTestId('design-toolbar')).toHaveCount(0);
-  await expect(page.getByTestId('rail')).toBeHidden();
-  expect(await canvasWidth()).toBeGreaterThan(w1 + 400);
-  await draw(page, 'rect', [-60, -40], [60, 40]);
+  await expect(page.getByTestId('inspector')).toHaveCount(0);
+  await expect(page.getByTestId('propbar')).toHaveCount(0);
+  await expect(page.getByTestId('toolbox')).toHaveCount(0);
+  expect((await canvas()).width).toBeGreaterThan(w1 + 300);
+  await page.keyboard.press('F6');
+  await drag(page, [-60, -40], [60, 40]);
   await expect(items(page)).toHaveCount(1);
   await page.getByTestId('design-focus-exit').click();
-  await expect(page.getByTestId('design-props')).toBeVisible();
-  await expect(page.getByTestId('rail')).toBeVisible();
+  await expect(page.getByTestId('inspector')).toBeVisible();
+  await expect(page.getByTestId('toolbox')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('on a phone the properties open as a sheet over the canvas', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('on a phone the tools run along the bottom and Properties opens as a sheet above them', async ({ page }) => {
   await start(page);
+  await page.setViewportSize({ width: 390, height: 844 });
   const h0 = (await page.getByTestId('design-canvas').boundingBox())!.height;
   expect(h0).toBeGreaterThan(400);
+  const tools = (await page.getByTestId('toolbox').boundingBox())!;
+  expect(tools.y).toBeGreaterThan(844 - 120);
   await draw(page, 'rect', [-60, -60], [40, 20]);
-  await page.getByTestId('props-open-object').click();
+  await showPanel(page);
   await expect(page.getByTestId('design-prop-w')).toBeVisible();
-  // The sheet covers the canvas instead of shrinking it.
-  expect((await page.getByTestId('design-canvas').boundingBox())!.height).toBeGreaterThanOrEqual(h0);
-  await page.getByTestId('design-props-close').click();
-  await expect(page.getByTestId('design-props-strip')).toBeVisible();
+  // The canvas stays in view above the sheet.
+  const sheet = (await page.getByTestId('inspector').boundingBox())!;
+  expect(sheet.y).toBeGreaterThan(150);
+  await page.getByTestId('hide-panel').click();
+  await expect(page.getByTestId('inspector')).toBeHidden();
+  expect((await page.getByTestId('design-canvas').boundingBox())!.height).toBeGreaterThanOrEqual(h0 - 2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });

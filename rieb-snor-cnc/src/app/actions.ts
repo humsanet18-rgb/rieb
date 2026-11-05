@@ -2,12 +2,14 @@ import { makeZip } from '../engines/export/zip';
 import { toSVG } from '../engines/export/svg-export';
 import { toTAP } from '../engines/gcode-engine/tap';
 import { hasBlocking } from '../engines/toolpath-engine/validate';
-import { cornerZones, expandPieces, layoutFromKeep, layoutFromNest, nestingStart, newProject, sheetItems } from '../features/nesting/model';
+import { cornerZones, expandPieces, layoutFromKeep, layoutFromNest, nestingStart, sheetItems } from '../features/nesting/model';
 import { importFile } from '../features/svg-import/import';
 import { cleanBaseName, saveFile, sheetFileName, tapDate } from '../services/download';
 import { JobCancelled, startJob, type RunningJob } from '../services/engine-client';
 import { toProjectFile } from '../services/project-io';
-import { activeLayout, activeProfile, commit, flushSave, loadInto, projectStore } from '../stores/project-store';
+import { activeLayout, activeProfile, commit, createDocument, flushSave, isCurrent, projectStore, saveDocument, saveProjectAs, sessionToken } from '../stores/project-store';
+import { askText } from '../stores/confirm-store';
+import { listProjects } from '../services/db';
 import { go, toast, uiStore } from '../stores/ui-store';
 import type { Layout } from '../types/project';
 import { tr } from './i18n';
@@ -23,7 +25,7 @@ export function cancelJob(): void {
 export async function addFiles(list: File[]): Promise<void> {
   if (uiStore.get().job || !list.length) return;
   uiStore.patch({ job: { kind: 'import', progress: 0, sheets: 0, pass: 0, done: 0, total: list.length }, failures: [] });
-  const failures = [];
+  const failures = [], token = sessionToken();
   let added = 0;
   try {
     for (let i = 0; i < list.length; i++) {
@@ -35,6 +37,8 @@ export async function addFiles(list: File[]): Promise<void> {
         running = job;
         return job.promise;
       });
+      // Another document was opened while this file was read: it must not receive this one's designs.
+      if (!isCurrent(token)) break;
       if (outcome.ok) { commit(p => ({ ...p, designs: [...p.designs, outcome.design] })); added++; }
       else failures.push({ name: file.name, code: outcome.code, detail: outcome.detail });
     }
@@ -42,6 +46,9 @@ export async function addFiles(list: File[]): Promise<void> {
     if (!(e instanceof JobCancelled)) toast(tr('toast.failed', { why: e instanceof Error ? e.message : String(e) }), true);
   }
   running = null;
+  if (!isCurrent(token)) return;
+  // Imported designs are written at once, like any other finished job.
+  if (added) void flushSave();
   uiStore.patch({ job: null, failures });
   if (added) { if (uiStore.get().section !== 'import') go('import'); toast(tr('toast.imported', { n: added })); }
 }
@@ -63,11 +70,13 @@ export function removeDesign(id: string): void {
   });
 }
 
+/** A finished layout is the result of a long job, so it is written at once rather than after the typing delay. */
 function addLayout(layout: Layout) {
   commit(p => {
     const layouts = [...p.layouts, layout].slice(-MAX_LAYOUTS);
     return { ...p, layouts, activeLayoutId: layout.id };
   });
+  void flushSave();
   uiStore.patch({ sheet: 0, selected: [], highlightRow: null });
 }
 
@@ -93,20 +102,31 @@ export async function generate(): Promise<void> {
     if (typeof p !== 'number') uiStore.patch({ job: { kind: 'nest', progress: p.t, sheets: p.sheets, pass: p.pass, stage: p.stage } });
   });
   running = job;
+  const token = sessionToken();
   try {
     const result = await job.promise;
+    // The layout belongs to the document it was nested for; if another one is open now, it is dropped.
+    if (!isCurrent(token)) return;
     addLayout(layoutFromNest(result, refs, settings, zones, start, number));
     if (result.unplaced.length) toast(tr('toast.unplaced', { n: result.unplaced.length }), true);
   } catch (e) {
+    if (!isCurrent(token)) return;
     if (e instanceof JobCancelled) toast(tr('toast.cancelled'));
     else toast(tr('toast.failed', { why: e instanceof Error ? e.message : String(e) }), true);
+  } finally {
+    if (running === job) running = null;
   }
-  running = null;
-  uiStore.patch({ job: null });
+  if (isCurrent(token)) uiStore.patch({ job: null });
 }
 
 /** Keeps toolpaths in step with what is on screen; a newer request replaces an older one. */
 let pathJob: RunningJob<unknown> | null = null;
+
+/** Stops building toolpaths, for when another document is opened. */
+export function cancelToolpaths(): void {
+  pathJob?.cancel();
+  pathJob = null;
+}
 export async function refreshToolpaths(): Promise<void> {
   const state = projectStore.get(), layout = activeLayout(state.project), { cut } = state.project.settings;
   // When the profile was last verified does not change a single move.
@@ -190,11 +210,52 @@ export function downloadProject(): void {
   toast(tr('toast.saved', { name }));
 }
 
-export async function createProject(): Promise<void> {
-  await flushSave();
-  const n = newProject(tr('project.defaultName'));
-  loadInto(n);
-  uiStore.patch({ selected: [], sheet: 0, failures: [], toolpathKey: null });
-  go('import');
-  await flushSave();
+/** “New project”, or “New project 2”, 3… so documents can be told apart in the list. */
+export async function nextDocumentName(): Promise<string> {
+  const base = tr('project.defaultName');
+  let names: string[] = [];
+  try { names = (await listProjects()).map(p => p.name); } catch { /* storage unavailable: the plain name will do */ }
+  names.push(projectStore.get().project.name);
+  if (!names.includes(base)) return base;
+  let n = 2;
+  while (names.includes(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
+/**
+ * File → New: an empty, independent document opens in the Design view. The open document is saved first, and nothing
+ * of it (objects, text, selection, paths) comes along.
+ */
+export async function createProject(): Promise<boolean> {
+  const ok = await createDocument(await nextDocumentName());
+  if (ok) go('design');
+  return ok;
+}
+
+/** A document to start new work in: the open one if it is new and nothing was put on it, otherwise a new one. */
+export async function freshDocument(): Promise<boolean> {
+  const s = projectStore.get(), p = s.project;
+  const empty = s.pristine && !p.designs.length && !(p.document?.layers ?? []).some(l => l.items.length > 0);
+  return empty || createDocument(await nextDocumentName());
+}
+
+/** File → Save. Everything is saved as it changes; this writes now and says so. */
+export async function saveNow(): Promise<boolean> {
+  const ok = await saveDocument();
+  if (ok && projectStore.get().saveState === 'saved') toast(tr('toast.projectSaved'));
+  return ok;
+}
+
+/** File → Save As: asks for a name, then the open document continues as an independent copy under it. */
+export async function saveAsPrompt(): Promise<boolean> {
+  const current = projectStore.get().project.name;
+  const name = await askText({
+    title: tr('saveas.title'), body: tr('saveas.body'), action: tr('saveas.action'),
+    input: { label: tr('saveas.name'), value: tr('open.copyOf', { name: current }) }
+  });
+  const v = name?.trim().slice(0, 120);
+  if (!v) return false;
+  const ok = await saveProjectAs(v);
+  toast(ok ? tr('saveas.done', { name: v }) : tr('save.error.other'), !ok);
+  return ok;
 }

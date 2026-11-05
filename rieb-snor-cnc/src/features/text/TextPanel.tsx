@@ -107,7 +107,7 @@ export function TextPanel() {
               options={[{ value: 'left', label: t('text.align.left') }, { value: 'center', label: t('text.align.center') }, { value: 'right', label: t('text.align.right') }]} />
             <LengthField label={t('text.lineGap')} value={s.lineGap} min={0} max={1000} step={1} onChange={v => { if (v !== null) editText({ lineGap: v }); }} testId="line-gap" />
           </div>
-          <p className="ref-explain" data-testid="ref-explain"><Icon name="ruler" size={16} /><span>{t('text.refHint', { glyph: s.refGlyph.trim() || 'ក', h: s.refHeight })}</span></p>
+          <p className="ref-explain" data-testid="ref-explain"><Icon name="ruler" size={16} /><span>{t('text.refHint', { glyph: s.refGlyph.trim() || 'ក', h: `${s.refHeight} mm` })}</span></p>
           {problems.settings === 'height' && <p className="notice bad">{t('text.heightRange', { min: MIN_HEIGHT, max: MAX_HEIGHT })}</p>}
           {problems.settings === 'glyph' && <p className="notice bad">{t('text.glyphRange')}</p>}
           {s.error && s.error.startsWith('font') && <p className="notice bad" role="alert">{t(`text.err.${s.error}` as Key)}</p>}

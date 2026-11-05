@@ -3,7 +3,8 @@ import { useT } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
-import { command, isEnabled, MENUS, type Command } from './commands';
+import { go, uiStore } from '../../stores/ui-store';
+import { command, isEnabled, MENUS, onDesignPage, type Command } from './commands';
 import { designStore } from './design-store';
 
 /**
@@ -56,7 +57,7 @@ export function MenuList({ items, onDone, autoFocus }: { items: string[]; onDone
         return (
           <button key={c.id} type="button" role={c.checked ? 'menuitemcheckbox' : 'menuitem'} aria-checked={c.checked ? !!checked : undefined}
             disabled={!isEnabled(c)} className="menu-item" data-testid={`cmd-${c.id}`} tabIndex={-1}
-            onClick={() => { onDone(); c.run(); }}>
+            onClick={() => { onDone(); if (onDesignPage(c.id) && uiStore.get().section !== 'design') go('design'); c.run(); }}>
             <span className="menu-icon" aria-hidden="true">{c.checked ? (checked ? <Icon name="check" size={16} /> : null) : c.icon && <Icon name={c.icon} size={16} />}</span>
             <span className="menu-label">{t(c.label)}</span>
             {c.keys && <kbd>{c.keys}</kbd>}
@@ -67,8 +68,11 @@ export function MenuList({ items, onDone, autoFocus }: { items: string[]; onDone
   );
 }
 
-/** File, Edit, View… Every entry is a command from the registry, so each one does something. */
-export function MenuBar() {
+/**
+ * File, Edit, View, Text, Object, Arrange, CNC, Window and Help, in the top bar on every screen. Every entry is a command
+ * from the registry, so each one does something; on narrow screens the menus fold into ☰ (`sheet`).
+ */
+export function MenuBar({ sheet, onRun }: { sheet?: boolean; onRun?: () => void }) {
   const { t } = useT();
   const open = useStore(designStore, s => s.menu);
   const bar = useRef<HTMLElement>(null);
@@ -95,7 +99,7 @@ export function MenuBar() {
   };
 
   return (
-    <nav ref={bar} className="menubar" role="menubar" aria-label={t('design.menubar')} data-testid="design-menubar">
+    <nav ref={bar} className={'menubar' + (sheet ? ' sheet' : '')} role="menubar" aria-label={t('design.menubar')} data-testid="design-menubar">
       {MENUS.map((m, k) => (
         <div key={m.id} className="menubar-entry" onKeyDown={e => onKey(e, k)}>
           <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={open === m.id} className={open === m.id ? 'on' : ''}
@@ -104,7 +108,7 @@ export function MenuBar() {
           </button>
           {open === m.id && (
             <div className="menu-pop" data-testid={`menu-pop-${m.id}`}>
-              <MenuList items={m.items} autoFocus onDone={() => { set(null); button(m.id)?.focus(); }} />
+              <MenuList items={m.items} autoFocus onDone={() => { set(null); onRun?.(); button(m.id)?.focus(); }} />
             </div>
           )}
         </div>

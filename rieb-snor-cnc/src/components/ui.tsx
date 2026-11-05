@@ -2,9 +2,9 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useT } from '../app/i18n';
 import { Icon, type IconName } from './icons';
 
-export function IconButton({ icon, label, onClick, disabled, active, testId, size }: { icon: IconName; label: string; onClick: () => void; disabled?: boolean; active?: boolean; testId?: string; size?: number }) {
+export function IconButton({ icon, label, onClick, disabled, active, testId, size, keys }: { icon: IconName; label: string; onClick: () => void; disabled?: boolean; active?: boolean; testId?: string; size?: number; keys?: string }) {
   return (
-    <button type="button" className={'icon-btn' + (active ? ' on' : '')} onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={active} data-testid={testId}>
+    <button type="button" className={'icon-btn' + (active ? ' on' : '')} onClick={onClick} disabled={disabled} aria-label={label} data-tip={label} data-keys={keys} aria-pressed={active} data-testid={testId}>
       <Icon name={icon} size={size} />
     </button>
   );

@@ -10,6 +10,8 @@ const saved = vi.hoisted(() => ({ projects: 0, profiles: 0 }));
 vi.mock('../../src/services/db', async importOriginal => ({
   ...(await importOriginal<typeof import('../../src/services/db')>()),
   saveProject: vi.fn(async () => { saved.projects++; }),
+  // Autosave goes through the conflict-checked save.
+  saveProjectChecked: vi.fn(async () => { saved.projects++; }),
   saveProfiles: vi.fn(async () => { saved.profiles++; })
 }));
 const store = await import('../../src/stores/project-store');

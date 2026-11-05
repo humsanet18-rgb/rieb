@@ -8,9 +8,10 @@ import { useStore } from '../../stores/store';
 import { toast } from '../../stores/ui-store';
 import { docOf, editDoc } from './actions';
 import { designStore } from './design-store';
+import { openPanel } from './panels';
 import { CmdButton } from './ToolPanels';
 
-export const openCheck = () => designStore.patch({ panel: 'check', props: true });
+export function openCheck(): void { openPanel('check'); }
 const closeCheck = () => designStore.patch({ panel: null });
 const select = (ids: string[]) => designStore.patch({ selected: ids, fit: 'selection' });
 

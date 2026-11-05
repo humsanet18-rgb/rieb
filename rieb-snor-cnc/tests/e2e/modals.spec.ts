@@ -2,7 +2,7 @@ import { expect, test, type Download, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseTap } from '../../src/engines/gcode-engine/tap';
-import { apply, closeModals, goTo, openNesting } from './nav';
+import { apply, closeModals, goTo, menuCommand, openNesting, view } from './nav';
 
 const sample = (name: string) => join(process.cwd(), 'public', 'samples', name);
 const shots = join(process.cwd(), 'docs', 'screenshots');
@@ -83,7 +83,9 @@ test('a running search keeps the window open until it is stopped', async ({ page
 
 test('machine window: guarded Escape, focus kept inside and returned, verification', async ({ page }) => {
   await start(page);
-  const chip = page.getByTestId('machine-chip');
+  // The machine and its state are on the status bar of the workspace.
+  await view(page, 'cut');
+  const chip = page.getByTestId('status-machine');
   await expect(chip).toHaveClass(/incomplete/);
   await chip.click();
   await expect(page.getByTestId('machine-modal')).toBeVisible();
@@ -96,7 +98,7 @@ test('machine window: guarded Escape, focus kept inside and returned, verificati
   // Nothing changed: Escape closes at once and focus goes back to the chip.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('machine-modal')).toHaveCount(0);
-  await expect.poll(() => focusedTestId(page)).toBe('machine-chip');
+  await expect.poll(() => focusedTestId(page)).toBe('status-machine');
 
   await chip.click();
   await page.getByTestId('tab-wire').click();
@@ -255,23 +257,24 @@ test('canvas: context menu, snapping and pinned tools', async ({ page }) => {
   await page.getByTestId('snap').click();
   await expect(page.getByTestId('snap')).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByTestId('dock-customize').click();
-  await page.getByTestId('pin-gcode').click();
-  await page.getByTestId('dock-customize').click();
-  await expect(page.getByTestId('dock-pinned').getByTestId('pinned-gcode')).toBeVisible();
   await page.reload();
   await goTo(page, 'nest');
   await expect(page.getByTestId('snap')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('pinned-gcode').click();
+  // Any command is a search away: Ctrl+Shift+P, type, then Enter.
+  await page.keyboard.press('Control+Shift+P');
+  await page.getByTestId('palette-input').fill('G-code');
+  await page.getByTestId('palette-input').press('Enter');
   await expect(page.getByTestId('gcode-modal')).toBeVisible();
 });
 
-test('workflow stepper and status bar open the right tools', async ({ page }) => {
+test('the next step and the status bar open the right tools', async ({ page }) => {
   await start(page);
   await page.getByTestId('file-input').setInputFiles(sample('block-letters.svg'));
-  await page.getByTestId('workflow-nest').click();
-  await expect(page.getByTestId('side-panel')).toContainText('Nesting');
-  await page.getByTestId('workflow-export').click();
+  await goTo(page, 'nest');
+  // The panel's footer names the one next thing to do.
+  await expect(page.getByTestId('next-step')).toContainText('Nest');
+  await expect(page.getByTestId('cut-nesting')).toContainText('Generate layout');
+  await menuCommand(page, 'cnc', 'cnc.export');
   await expect(page.getByTestId('export-modal')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByTestId('status-machine').click();
@@ -291,17 +294,18 @@ test('the brand is រៀបអក្សរ CNC everywhere the user can see it',
   expect(await page.locator('head').innerHTML()).not.toMatch(OLD);
   await page.getByTestId('file-input').setInputFiles(sample('block-letters.svg'));
   for (const lang of ['km', 'en']) {
-    for (const s of ['home', 'import', 'nest', 'path', 'editor', 'projects', 'shop', 'settings', 'machine', 'gcode', 'export'] as const) {
+    // The G-code window needs a layout first, so it is checked in the G-code tests.
+    for (const s of ['home', 'import', 'nest', 'path', 'editor', 'projects', 'shop', 'settings', 'machine', 'export'] as const) {
       await goTo(page, s);
       expect(await page.locator('body').innerText(), `${s} (${lang})`).not.toMatch(OLD);
     }
     await closeModals(page);
-    await page.getByTestId('nav-help').click();
+    await menuCommand(page, 'help', 'help.guide');
     await expect(page.locator('dialog.modal[open]')).toBeVisible();
     expect(await page.locator('body').innerText(), `help (${lang})`).not.toMatch(OLD);
     await closeModals(page);
     await goTo(page, 'home');
-    await expect(page.getByTestId('home')).toContainText(lang === 'km' ? 'សូមស្វាគមន៍មកកាន់ រៀបអក្សរ CNC' : 'Welcome to រៀបអក្សរ CNC');
+    await expect(page.getByTestId('home').locator('h1')).toHaveText('រៀបអក្សរ CNC');
     await page.getByTestId('lang').click();
   }
 });

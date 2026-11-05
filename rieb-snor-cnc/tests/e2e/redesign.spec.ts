@@ -62,7 +62,8 @@ test('Khmer text becomes cut-ready outlines at the chosen reference height', asy
   await page.getByTestId('text-add').click();
   await expect(page.getByTestId('toast')).toContainText('Added');
   await expect(page.getByTestId('text-modal')).toHaveCount(0);
-  await expect(page.getByTestId('side-panel')).toContainText('Nesting');
+  // The pieces go to Nest & Cut, with the nesting section open.
+  await expect(page.getByTestId('ins-toggle-nesting')).toHaveAttribute('aria-expanded', 'true');
   await generate(page);
   await goTo(page, 'import');
   await expect(page.getByTestId('design-list').locator('li')).toHaveCount(1);
@@ -96,7 +97,10 @@ test('the row list, the row bands on the sheet and the cut order are the same ro
   await openNesting(page);
   await page.getByTestId('arrange-rows').check();
   await generate(page);
-  const rows = page.getByTestId('row-list').locator('button');
+  // The rows are listed in the cutting path section, in the order they are cut.
+  await goTo(page, 'path');
+  await expect(page.getByTestId('cut-order')).toHaveValue('rows');
+  const rows = page.getByTestId('sequence-card').getByTestId('row-list').locator('button');
   await expect(rows.first()).toBeVisible({ timeout: 10_000 });
   const n = await rows.count();
   expect(n).toBeGreaterThan(1);
@@ -105,8 +109,6 @@ test('the row list, the row bands on the sheet and the cut order are the same ro
   await expect(page.locator('.row-band.on')).toHaveCount(1);
   await expect(page.locator('.row-band.off')).toHaveCount(n - 1);
   await expect(page.getByTestId('direction')).toHaveAttribute('d', /^M/);
-  await goTo(page, 'path');
-  await expect(page.getByTestId('sequence-card').getByTestId('row-list').locator('button')).toHaveCount(n);
 });
 
 test('deleting a design asks first and can be cancelled', async ({ page }) => {
@@ -148,6 +150,8 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1024, 768], [768, 102
         });
         expect(over, `${s} (${lang})`).toEqual({ wide: 0, cut: [], small: false });
       }
+      // The language button is on the top bar of Start at every width.
+      await goTo(page, 'home');
       await page.getByTestId('lang').click();
     }
   });

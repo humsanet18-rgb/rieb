@@ -1,8 +1,15 @@
 import type { VItem } from '../../engines/vector-engine/types';
 import { Store } from '../../stores/store';
 
-export type DesignTool = 'pick' | 'move' | 'text' | 'pan' | 'zoom' | 'measure' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand';
-export type PropsTab = 'object' | 'style' | 'layers' | 'page';
+export type DesignTool = 'pick' | 'move' | 'node' | 'text' | 'pan' | 'zoom' | 'measure' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'spiral' | 'grid' | 'line' | 'polyline' | 'freehand';
+
+/**
+ * What a menu or button can ask the Properties panel for (see `openPanel`). Only 'arrange' and 'check' are stored, as the
+ * task section shown at the top of Properties; the others open a section, a tool or the Nest & Cut view.
+ */
+export type DesignPanel = 'object' | 'view' | 'draw' | 'text' | 'fonts' | 'size' | 'transform' | 'align' | 'convert' | 'curves' | 'svg'
+  | 'nesting' | 'arrange' | 'check';
+export const DRAW_TOOLS: DesignTool[] = ['rect', 'ellipse', 'polygon', 'star', 'spiral', 'grid', 'line', 'polyline', 'freehand'];
 
 export interface DesignState {
   tool: DesignTool;
@@ -28,48 +35,46 @@ export interface DesignState {
   turns: number;
   cols: number;
   rows: number;
-  /** Command ids shown on the main toolbar, in order. */
+  /** Command ids shown on the command strip over the page, in order. */
   toolbar: string[];
-  toolbox: boolean;
-  /** Properties panel open; closed leaves a narrow strip of tab icons. */
-  props: boolean;
-  /** Properties panel width in px. */
-  propsW: number;
-  /** Canvas only: the dock, toolbar and properties step aside. */
+  /** The Standard toolbar (the operator's own commands) is shown under the property bar. Off by default. */
+  strip: boolean;
+  /** Canvas only: the toolbox, property bar and Properties step aside. */
   focus: boolean;
-  propsTab: PropsTab;
-  /** What the properties panel shows when no tool or selection decides it: the Nesting settings, or the usual tabs. */
-  panel: 'nesting' | 'arrange' | 'check' | null;
-  /** A section of the Object panel to scroll to and highlight, e.g. from the toolbox's Align button. */
-  jump: { section: 'align' | 'curves'; n: number } | null;
+  /** The task section at the top of Properties: Arrange letters or Check before cutting. */
+  panel: DesignPanel | null;
+  /** Kept for callers that name a section to open; see `openPanel`. */
+  jump: { section: 'align' | 'curves' | 'layers' | 'page'; n: number } | null;
+  /** Nodes chosen with the Shape tool, as [subpath, node] of the one curve being edited. */
+  nodes: { item: string; picked: [number, number][] } | null;
   menu: string | null;
   /** Copied objects; kept in memory only. */
   clipboard: VItem[];
   pasteCount: number;
 }
 
-/** The top toolbar of the tool-based workspace: file, history, the text-to-curves job, arranging, output, and help. */
+/** The Standard toolbar's commands, when the operator turns it on (Window → Standard toolbar) and has not customised it. */
 export const DEFAULT_TOOLBAR = [
-  'file.new', 'file.open', 'file.save', '|', 'edit.undo', 'edit.redo', '|', 'file.importSvg', 'tool.text', 'text.convert', '|',
-  'vector.join', 'vector.separate', 'vector.clean', '|', 'layout.arrange', 'arrange.alignCenter', 'arrange.distributeH', '|',
-  'view.fitPage', 'view.focus', '|', 'cnc.send', 'file.exportSvg', 'cnc.export', '|', 'file.preferences', 'help.guide'
+  'file.importSvg', 'text.convert', '|', 'vector.join', 'vector.separate', 'vector.clean', '|', 'object.rotateCcw', 'object.rotateCw',
+  'object.flipH', 'object.flipV', '|', 'layout.arrange', 'arrange.alignCenter', 'arrange.distributeH', '|',
+  'view.zoomOut', 'view.zoomIn', 'view.fitPage', 'view.focus', '|', 'cnc.check', 'cnc.send', 'cnc.export'
 ];
-/** The default before the tool-based workspace; a toolbar still equal to it is upgraded, a customized one is kept. */
-const OLD_TOOLBAR = [
-  'file.new', 'file.open', 'file.save', '|', 'edit.undo', 'edit.redo', '|', 'file.importSvg', 'file.exportSvg', '|',
-  'object.group', 'object.ungroup', 'path.combine', 'path.breakApart', '|', 'arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight',
-  'arrange.distributeH', '|', 'view.fitPage', 'view.focus', 'view.snap', 'window.layers', '|', 'cnc.send', 'cnc.nesting', 'cnc.toolpath', 'cnc.export'
-].join();
+/** Earlier defaults; a toolbar still equal to one of them is upgraded, a customized one is kept. */
+const OLD_TOOLBARS = [
+  ['file.new', 'file.open', 'file.save', '|', 'edit.undo', 'edit.redo', '|', 'file.importSvg', 'file.exportSvg', '|',
+    'object.group', 'object.ungroup', 'path.combine', 'path.breakApart', '|', 'arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight',
+    'arrange.distributeH', '|', 'view.fitPage', 'view.focus', 'view.snap', 'window.layers', '|', 'cnc.send', 'cnc.nesting', 'cnc.toolpath', 'cnc.export'],
+  ['file.new', 'file.open', 'file.save', '|', 'edit.undo', 'edit.redo', '|', 'file.importSvg', 'tool.text', 'text.convert', '|',
+    'vector.join', 'vector.separate', 'vector.clean', '|', 'layout.arrange', 'arrange.alignCenter', 'arrange.distributeH', '|',
+    'view.fitPage', 'view.focus', '|', 'cnc.send', 'file.exportSvg', 'cnc.export', '|', 'file.preferences', 'help.guide']
+].map(x => x.join());
 
 const KEY = 'rieb-snor.design';
-type Saved = Pick<DesignState, 'mode' | 'grid' | 'rulers' | 'snap' | 'gridMm' | 'nudge' | 'toolbar' | 'toolbox' | 'props' | 'propsW'>;
+type Saved = Pick<DesignState, 'mode' | 'grid' | 'rulers' | 'snap' | 'gridMm' | 'nudge' | 'toolbar'> & { standard?: boolean };
 function read(): Partial<Saved> {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
 }
 const saved = read();
-export const PROPS_W = { min: 240, max: 480, initial: 280 };
-/** Phones start with the properties closed, so the canvas gets the screen. */
-const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
 const n = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && v >= lo && v <= hi ? v : d);
 
 export const designStore = new Store<DesignState>({
@@ -78,23 +83,24 @@ export const designStore = new Store<DesignState>({
   grid: saved.grid !== false, rulers: saved.rulers !== false, snap: saved.snap === true,
   gridMm: n(saved.gridMm, 1, 100, 10), nudge: n(saved.nudge, 0, 1000, 10),
   sides: 6, points: 5, inner: 0.45, turns: 3, cols: 4, rows: 3,
-  toolbar: Array.isArray(saved.toolbar) && saved.toolbar.join() !== OLD_TOOLBAR ? saved.toolbar.filter((x): x is string => typeof x === 'string').slice(0, 60) : DEFAULT_TOOLBAR,
-  toolbox: saved.toolbox !== false, props: !phone && saved.props !== false, propsW: n(saved.propsW, PROPS_W.min, PROPS_W.max, PROPS_W.initial), focus: false, propsTab: 'object', panel: null, jump: null, menu: null, clipboard: [], pasteCount: 0
+  toolbar: Array.isArray(saved.toolbar) && !OLD_TOOLBARS.includes(saved.toolbar.join())
+    ? saved.toolbar.filter((x): x is string => typeof x === 'string').slice(0, 60) : DEFAULT_TOOLBAR,
+  strip: saved.standard === true, focus: false, panel: null, jump: null, nodes: null, menu: null, clipboard: [], pasteCount: 0
 });
 
 export function saveDesignPrefs(): void {
-  const { mode, grid, rulers, snap, gridMm, nudge, toolbar, toolbox, props, propsW } = designStore.get();
-  try { localStorage.setItem(KEY, JSON.stringify({ mode, grid, rulers, snap, gridMm, nudge, toolbar, toolbox, props, propsW })); } catch { /* preferences reset next time */ }
+  const { mode, grid, rulers, snap, gridMm, nudge, toolbar, strip } = designStore.get();
+  try { localStorage.setItem(KEY, JSON.stringify({ mode, grid, rulers, snap, gridMm, nudge, toolbar, standard: strip })); } catch { /* preferences reset next time */ }
 }
 
 export const ZOOM = { min: 0.05, max: 64 };
 
-// The Nesting panel gives way to what the operator does next: picking a drawing tool or selecting an object.
+// A task section (Arrange letters, Check before cutting) gives way when a drawing or text tool is picked. Node choices
+// belong to one curve and clear when that curve is no longer the selection.
 let last = designStore.get();
 designStore.subscribe(() => {
   const s = designStore.get(), prev = last;
   last = s;
-  if (!s.panel) return;
-  // Arrange works on the selection, so choosing other objects keeps it open.
-  if ((s.tool !== prev.tool && s.tool !== 'pick') || (s.panel === 'nesting' && s.selected !== prev.selected && s.selected.length)) designStore.patch({ panel: null });
+  if (s.panel && s.tool !== prev.tool && s.tool !== 'pick' && s.tool !== 'move' && s.tool !== 'pan' && s.tool !== 'zoom') designStore.patch({ panel: null });
+  if (s.nodes && (s.selected.length !== 1 || s.selected[0] !== s.nodes.item || s.tool !== 'node')) designStore.patch({ nodes: null });
 });

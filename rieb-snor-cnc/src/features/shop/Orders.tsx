@@ -3,10 +3,11 @@ import { tr, useT } from '../../app/i18n';
 import { Dialog, IconButton, SelectField } from '../../components/ui';
 import { listProjects, loadProject, type ProjectSummary } from '../../services/db';
 import { readProject } from '../../services/project-io';
-import { activeProfile, flushSave, loadInto, projectStore } from '../../stores/project-store';
+import { activeProfile, projectStore, switchProject } from '../../stores/project-store';
+import { openView } from '../projects/OpenDialog';
 import { changeShop, shopStore } from '../../stores/shop-store';
 import { useStore } from '../../stores/store';
-import { go, toast, uiStore } from '../../stores/ui-store';
+import { toast, uiStore } from '../../stores/ui-store';
 import type { OrderItem, OrderStatus, PaymentMethod, ShopData, ShopOrder } from '../../types/shop';
 import { newId } from '../nesting/model';
 import { CustomerForm } from './Customers';
@@ -178,10 +179,10 @@ async function openProject(id: string) {
   try {
     const stored = await loadProject(id);
     if (!stored) { toast(tr('shop.project.missing'), true); return; }
-    await flushSave();
-    loadInto(readProject(stored));
+    const project = readProject(stored);
+    if (project.id !== projectStore.get().project.id && !(await switchProject(project))) return;
     uiStore.patch({ shopOrder: null });
-    go('import');
+    openView(project);
   } catch { toast(tr('shop.project.missing'), true); }
 }
 

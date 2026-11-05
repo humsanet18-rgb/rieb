@@ -6,9 +6,7 @@ import { TAP_FIRST_MOVE } from '../../engines/gcode-engine/tap';
 import { activeLayout, activeProfile, projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
 import { uiStore } from '../../stores/ui-store';
-import { CutFields } from '../cutting-path/CutFields';
 import { sheetItems } from '../nesting/model';
-import { setSettings } from '../nesting/SheetPanel';
 import { cumulativeLengths, pointAlong } from '../preview/view';
 import { nodeAt, pieceVisits } from './motion';
 
@@ -60,22 +58,10 @@ export function EditorPanel() {
   const cumulative = useMemo(() => (path ? cumulativeLengths(path) : []), [path]);
   const motion = useMemo(() => (path && sheet ? pieceVisits(path, sheetItems(sheet, project.designs)) : null), [path, sheet, project.designs]);
   const lines = useMemo(() => (path ? tapOf(index)?.text.split('\r\n') ?? [] : []), [path, index, profile]);
-  const manualAllowed = layout?.mode !== 'keep';
-  const fields = (
-    <PanelCard title={t('editor.options')} icon="path">
-      <CutFields />
-      {manualAllowed && (
-        <Check label={t('editor.manual')} checked={project.settings.mode === 'manual'} testId="editor-manual"
-          onChange={v => setSettings(x => ({ ...x, mode: v ? 'manual' : 'auto' }))} />
-      )}
-      {project.settings.mode === 'manual' && <p className="hint">{t('editor.manualHint')}</p>}
-    </PanelCard>
-  );
   if (!path || !toolpath || !motion) {
     return (
       <div className="editor-panel" data-testid="editor">
         <p className={busy ? 'progress-note' : 'empty-note'} data-testid="editor-empty">{busy ? t('path.busy') : t('editor.empty')}</p>
-        {fields}
       </div>
     );
   }
@@ -112,7 +98,6 @@ export function EditorPanel() {
         <GCodeList lines={lines} current={TAP_FIRST_MOVE + node} pick={pick} />
         <p className="hint">{t('editor.gcodeHint')}</p>
       </PanelCard>
-      {fields}
     </div>
   );
 }

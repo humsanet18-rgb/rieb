@@ -71,6 +71,7 @@ const PATHS = {
   panelLeft: 'M4 4h16v16H4zM9 4v16',
   panelRight: 'M4 4h16v16H4zM15 4v16',
   pointer: 'M6 3l12 7.5-5.5 1.5L10 18z',
+  node: 'M4 3l9 5.6-4 1.1L7.4 14zM15 15h5v5h-5zM4 21c4 0 8-1.5 11-3.5',
   hand: 'M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7 6 6 0 0 1-5-2.7l-2.4-3.8a1.5 1.5 0 0 1 2.5-1.6L8 13',
   selectAll: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z',
   alignLeft: 'M4 3v18M8 7h11v4H8zM8 14h6v4H8z',
@@ -107,9 +108,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="icon">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className ? `icon ${className}` : 'icon'}>
       <path d={PATHS[name]} />
     </svg>
   );

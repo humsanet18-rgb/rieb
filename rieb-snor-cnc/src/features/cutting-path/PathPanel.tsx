@@ -9,7 +9,7 @@ import { useStore } from '../../stores/store';
 import { go, openModal, uiStore } from '../../stores/ui-store';
 import { readiness } from '../machine-settings/calibration';
 
-function PathTable() {
+export function PathTable() {
   const { t, lang } = useT();
   const paths = useStore(uiStore, s => s.toolpaths);
   const busy = useStore(uiStore, s => s.toolpathBusy);

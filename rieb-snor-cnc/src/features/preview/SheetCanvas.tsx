@@ -1,17 +1,17 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { addSample } from '../../app/actions';
-import { useT, validationText, type Key } from '../../app/i18n';
+import { addSample, generate } from '../../app/actions';
+import { useT, validationText } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import type { BBox, Part, Point, Polygon } from '../../types/geometry';
 import type { Design, Layout, PlacedPiece } from '../../types/project';
-import { activeLayout, activeProfile, projectStore, setLayout } from '../../stores/project-store';
+import { activeLayout, projectStore, setLayout } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
-import { go, openModal, SNAP_MM, uiStore } from '../../stores/ui-store';
-import { readiness } from '../machine-settings/calibration';
+import { focusCut, goView, openModal, SNAP_MM, uiStore } from '../../stores/ui-store';
+import { sendToProduction } from '../design/actions';
 import { CanvasMenu } from './CanvasMenu';
 import { itemBox, movePieces, partOf, placeItem } from '../nesting/model';
-import { CanvasToolbar } from './CanvasToolbar';
 import { PlaybackBar } from './PlaybackBar';
+import { setSheetController, sheetView } from './sheet-view';
 import { cumulativeLengths, fitView, pointAlong, RULER, tickStep, ticks, zoomAt, type View } from './view';
 
 const contourD = (P: Polygon) => {
@@ -108,23 +108,19 @@ interface Marquee { x0: number; y0: number; x1: number; y1: number; add: boolean
 export function SheetCanvas() {
   const { t, lang } = useT();
   const wrap = useRef<HTMLDivElement>(null);
-  const readout = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ s: 1, x: 40, y: 40 });
   const [drag, setDrag] = useState<Drag | null>(null);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
-  const tool = useStore(uiStore, s => s.tool), snap = useStore(uiStore, s => s.snap);
+  const tool = useStore(uiStore, s => s.tool), snap = useStore(uiStore, s => s.snap), job = useStore(uiStore, s => s.job);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const press = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const saveState = useStore(projectStore, s => s.saveState);
   const project = useStore(projectStore, s => s.project);
-  const profile = useStore(projectStore, activeProfile);
   const layout = activeLayout(project);
   const sheetIndex = useStore(uiStore, s => s.sheet);
   const selected = useStore(uiStore, s => s.selected);
   const layers = useStore(uiStore, s => s.layers);
   const paths = useStore(uiStore, s => s.toolpaths);
-  const busy = useStore(uiStore, s => s.toolpathBusy);
   const position = useStore(uiStore, s => s.playback.position);
   const flash = useStore(uiStore, s => s.flash);
   const highlight = useStore(uiStore, s => s.highlightRow);
@@ -136,6 +132,13 @@ export function SheetCanvas() {
   const chosen = useMemo(() => new Set(selected), [selected]);
 
   const fit = useCallback(() => setView(fitView(size.w, size.h, sheetW, sheetH)), [size, sheetW, sheetH]);
+  // The property bar and the status bar zoom and fit this view.
+  useEffect(() => {
+    setSheetController({ fit, zoom: f => setView(v => zoomAt(v, f, size.w / 2, size.h / 2)) });
+    return () => setSheetController(null);
+  }, [fit, size]);
+  useEffect(() => { sheetView.patch({ scale: view.s }); }, [view.s]);
+  useEffect(() => () => sheetView.patch({ cursor: null, selection: null, flagged: 0 }), []);
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -219,7 +222,7 @@ export function SheetCanvas() {
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-    if (readout.current) readout.current.textContent = `X ${((px - view.x) / view.s).toFixed(1)}  Y ${((py - view.y) / view.s).toFixed(1)} mm`;
+    sheetView.patch({ cursor: [(px - view.x) / view.s, (py - view.y) / view.s] });
     if (!pointers.current.has(e.pointerId)) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2 && pinch.current) {
@@ -309,16 +312,17 @@ export function SheetCanvas() {
   const startPoint: Point | null = sheet ? ('box' in sheet.start ? [sheet.start.box.x + sheet.start.box.w / 2, sheet.start.box.y + sheet.start.box.h / 2] : [sheet.start.x, sheet.start.y]) : null;
   const end = stroke?.path.length ? stroke.path[stroke.path.length - 1] : null;
   const endApart = end && stroke && Math.hypot(end[0] - stroke.path[0][0], end[1] - stroke.path[0][1]) > 1;
-  const errors = paths ? paths.issues.filter(i => i.severity === 'error').length : 0;
+  const selW = selBox ? selBox.x1 - selBox.x0 : null, selH = selBox ? selBox.y1 - selBox.y0 : null;
+  useEffect(() => { sheetView.patch({ selection: selW === null || selH === null ? null : { w: selW, h: selH }, flagged }); }, [selW, selH, flagged]);
+  const playback = useStore(uiStore, s => s.bottom);
 
   return (
     <section className="canvas-area" aria-label={t('canvas.preview', { w: sheetW, h: sheetH })}>
-      <CanvasToolbar layout={layout} index={index} fit={fit}
-        zoom={f => setView(v => zoomAt(v, f, size.w / 2, size.h / 2))} scale={view.s} />
       <div className={'canvas-wrap tool-' + tool} ref={wrap} data-testid="canvas" tabIndex={0} aria-label={t('canvas.focus')}
         onKeyDown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); openMenu(size.w / 2, size.h / 3, null); } }}>
         <svg width={size.w} height={size.h} role="img" aria-label={t('canvas.preview', { w: sheetW, h: sheetH })}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+          onPointerLeave={() => sheetView.patch({ cursor: null })}
           onContextMenu={e => {
             e.preventDefault();
             const r = e.currentTarget.getBoundingClientRect();
@@ -383,42 +387,28 @@ export function SheetCanvas() {
         {project.designs.length > 0 && !layout && (
           <div className="canvas-note">
             <span>{t('canvas.noLayout')}</span>
-            <button type="button" className="btn primary" onClick={() => { go('nest'); openModal('nest'); }}>{t('canvas.goNest')}</button>
+            <button type="button" className="btn primary" disabled={!!job} onClick={() => void generate()} data-testid="canvas-nest"><Icon name="nest" size={16} />{t('nest.go')}</button>
           </div>
         )}
       </div>
-      {stroke && <PlaybackBar total={total} />}
-      <footer className="statusbar" data-testid="statusbar">
-        <span className="sb cursor"><Icon name="pointer" size={14} /><span ref={readout} data-testid="readout">X — Y —</span></span>
-        <span className="sb">{t('status.zoom')} <b>{Math.round(view.s * 100)}%</b></span>
-        <span className="sb hide-sm">{t('status.sheetSize')} <b>{sheetW} × {sheetH} mm</b></span>
-        <span className="sb" data-testid="status-selection">{selected.length ? t('status.selection', { n: selected.length }) : t('status.none')}</span>
-        {flagged > 0 && <span className="sb path-state bad" data-testid="status-flagged"><Icon name="warn" size={14} />{t('status.flagged', { n: flagged })}</span>}
-        <span className={'sb path-state ' + (busy ? 'busy' : !paths ? '' : errors ? 'bad' : 'ok')} data-testid="status-path">
-          <Icon name={busy ? 'history' : !paths ? 'info' : errors ? 'error' : 'ok'} size={14} />
-          {busy ? t('status.busy') : !paths ? t('status.noPath') : errors ? t('status.errors', { n: errors }) : t('status.ready')}
-        </span>
-        <span className={'sb save-sb ' + saveState} data-testid="status-save"><Icon name={saveState === 'error' ? 'warn' : saveState === 'saving' ? 'history' : 'ok'} size={14} />
-          {t(saveState === 'saved' ? 'status.saved' : saveState === 'saving' ? 'status.unsaved' : 'save.error')}</span>
-        <button type="button" className={'sb hide-sm sb-end machine-sb ' + readiness(profile)} title={t('status.profile')} onClick={() => openModal('machine')} data-testid="status-machine">
-          <Icon name="machine" size={14} />{profile.name} · F{profile.feed} S{profile.power} · {t(`calib.short.${readiness(profile)}` as Key)}
-        </button>
-      </footer>
+      {stroke && playback && <div className="playback-row" data-testid="bottom-timeline"><PlaybackBar total={total} /></div>}
     </section>
   );
 }
 
 function EmptyState() {
   const { t } = useT();
+  const drawn = useStore(projectStore, s => (s.project.document?.layers ?? []).some(l => l.items.length > 0));
   return (
     <div className="empty" data-testid="empty-canvas">
       <span className="empty-icon"><Icon name="nest" size={28} /></span>
       <h2>{t('canvas.empty.title')}</h2>
       <p>{t('canvas.empty.body')}</p>
       <div className="btn-row center">
-        <button type="button" className="btn primary" onClick={() => openModal('import')} data-testid="empty-import"><Icon name="upload" size={16} />{t('canvas.empty.import')}</button>
-        <button type="button" className="btn" onClick={() => openModal('text')}><Icon name="text" size={16} />{t('canvas.empty.text')}</button>
-        <button type="button" className="btn" onClick={() => void addSample('block-letters.svg')}>{t('canvas.empty.sample')}</button>
+        {drawn && <button type="button" className="btn primary" onClick={() => { if (sendToProduction()) focusCut('nesting'); }} data-testid="empty-send"><Icon name="send" size={16} />{t('cut.fromDesign')}</button>}
+        <button type="button" className={'btn' + (drawn ? '' : ' primary')} onClick={() => openModal('import')} data-testid="empty-import"><Icon name="upload" size={16} />{t('canvas.empty.import')}</button>
+        <button type="button" className="btn" onClick={() => goView('design')} data-testid="empty-design"><Icon name="pencil" size={16} />{t('cut.toDesign')}</button>
+        <button type="button" className="btn" onClick={() => void addSample('block-letters.svg')} data-testid="empty-sample">{t('canvas.empty.sample')}</button>
       </div>
     </div>
   );

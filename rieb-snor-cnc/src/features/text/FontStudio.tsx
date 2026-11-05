@@ -17,6 +17,22 @@ const SAMPLE = 'កខគឃង សួស្តី ១២៣';
 
 const close = () => uiStore.patch({ dialog: null });
 
+/** The fonts that match a search and a filter, in the list's order. */
+function useFontList(q: string, filter: Filter): FontChoice[] {
+  const fonts = useStore(textStore, s => s.fonts);
+  const prefs = useStore(fontPrefs, s => s);
+  return useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const byId = new Map(fonts.map(f => [f.id, f]));
+    const base = filter === 'recent' ? prefs.recent.map(id => byId.get(id)).filter((f): f is FontChoice => !!f)
+      : filter === 'favourites' ? fonts.filter(f => prefs.favourites.includes(f.id))
+        : filter === 'local' ? fonts.filter(f => f.source === 'local' || f.source === 'system')
+          : filter === 'file' ? fonts.filter(f => f.source === 'file')
+            : filter === 'all' ? fonts : fonts.filter(f => fontCategory(f) === filter);
+    return base.filter(f => words.every(w => f.label.toLowerCase().includes(w)));
+  }, [fonts, filter, q, prefs]);
+}
+
 /** Shows its sample in the font once the row scrolls into view, so a long list does not download every font. */
 export function FontSample({ font, text, big }: { font: FontChoice; text: string; big?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -93,16 +109,7 @@ export function FontStudio() {
   const [picked, setPicked] = useState(current);
   const fileInput = useRef<HTMLInputElement>(null);
   const text = typed || SAMPLE;
-  const list = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const byId = new Map(fonts.map(f => [f.id, f]));
-    const base = filter === 'recent' ? prefs.recent.map(id => byId.get(id)).filter((f): f is FontChoice => !!f)
-      : filter === 'favourites' ? fonts.filter(f => prefs.favourites.includes(f.id))
-        : filter === 'local' ? fonts.filter(f => f.source === 'local' || f.source === 'system')
-          : filter === 'file' ? fonts.filter(f => f.source === 'file')
-            : filter === 'all' ? fonts : fonts.filter(f => fontCategory(f) === filter);
-    return base.filter(f => words.every(w => f.label.toLowerCase().includes(w)));
-  }, [fonts, filter, q, prefs]);
+  const list = useFontList(q, filter);
   const font = fonts.find(f => f.id === picked) ?? fonts.find(f => f.id === current);
   const use = (f: FontChoice | undefined) => { if (!f) return; editText({ fontId: f.id }); close(); };
   const onKey = (e: KeyboardEvent) => {
@@ -153,5 +160,63 @@ export function FontStudio() {
         {font && <Details font={font} text={text} onUse={() => use(font)} />}
       </div>
     </Modal>
+  );
+}
+
+/** Filters that fit the narrow dock; the rest are in Font Studio. */
+const DOCK_FILTERS: Filter[] = ['all', 'recent', 'favourites', 'file'];
+
+/**
+ * Font management in the left dock: search, narrow the list, see each font in the typed text and pick it. Loading a
+ * font file and reading this computer's fonts are here too; Font Studio adds each font's licence and Khmer letter check.
+ */
+export function FontManager() {
+  const { t } = useT();
+  const current = useStore(textStore, s => s.fontId), count = useStore(textStore, s => s.fonts.length);
+  const typed = useStore(textStore, s => s.text.trim().split('\n')[0].slice(0, 24));
+  const favourites = useStore(fontPrefs, s => s.favourites);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const list = useFontList(q, filter);
+  const text = typed || 'កខគ សួស្តី';
+  return (
+    <div className="props-body font-manager" data-testid="font-manager">
+      <p className="hint">{t('dock.fonts.hint', { n: count })}</p>
+      <div className="fs-search">
+        <Icon name="zoom" size={16} />
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('fs.search')} aria-label={t('fs.search')} data-testid="fm-search" />
+      </div>
+      <div className="fs-filters" role="group" aria-label={t('fs.filter')}>
+        {DOCK_FILTERS.map(f => (
+          <button key={f} type="button" className={'chip' + (filter === f ? ' on' : '')} aria-pressed={filter === f} onClick={() => setFilter(f)} data-testid={`fm-filter-${f}`}>
+            {t(`fs.f.${f}` as Key)}
+          </button>
+        ))}
+      </div>
+      <ul className="fs-list fm-list" role="listbox" aria-label={t('fs.title')} data-testid="fm-list">
+        {list.map(f => (
+          <li key={f.id} role="option" aria-selected={f.id === current} className={f.id === current ? 'on current' : ''}
+            onClick={() => editText({ fontId: f.id })} data-testid={`fm-font-${f.id}`}>
+            <span className="fs-name">
+              {f.label}
+              <button type="button" className={'fm-fav' + (favourites.includes(f.id) ? ' on' : '')} aria-pressed={favourites.includes(f.id)}
+                aria-label={t(favourites.includes(f.id) ? 'fs.unfav' : 'fs.fav')} data-tip={t(favourites.includes(f.id) ? 'fs.unfav' : 'fs.fav')}
+                onClick={e => { e.stopPropagation(); toggleFavourite(f.id); }}><Icon name="star" size={13} /></button>
+              {f.id === current && <small>{t('fs.current')}</small>}
+            </span>
+            <FontSample font={f} text={text} />
+          </li>
+        ))}
+        {!list.length && <li className="empty-note" role="presentation">{t(filter === 'recent' ? 'fs.noneRecent' : filter === 'favourites' ? 'fs.noneFav' : 'fs.none')}</li>}
+      </ul>
+      <div className="btn-row">
+        <button type="button" className="btn small" onClick={() => fileInput.current?.click()} data-testid="fm-upload"><Icon name="upload" size={16} />{t('text.font.upload')}</button>
+        <input ref={fileInput} type="file" accept=".ttf,.otf,.woff,.woff2" hidden data-testid="fm-input"
+          onChange={e => { const f = e.target.files?.[0]; if (f) void addFontFile(f); e.target.value = ''; }} />
+        <button type="button" className="btn small" onClick={() => uiStore.patch({ dialog: { design: 'fonts' } })} data-testid="fm-studio"><Icon name="font" size={16} />{t('fs.title')}</button>
+      </div>
+      <LocalFontsButton testId="fm-local" />
+    </div>
   );
 }

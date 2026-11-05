@@ -173,3 +173,134 @@ On a 1366 × 768 laptop the Arrange, Cutting path, G-code and Designs screens ha
 - On the Design screen, a narrow properties panel shows the name only on the open tab; the other tabs show their icon, with the name as a tooltip.
 
 At 1366 px the sheet on the Arrange screen went from 65 % to 94 % zoom. Phones keep the bottom sheet.
+
+## One dock on the left for every tool and setting (2026-11-03)
+
+This round follows the "one side for all tools and settings" brief. It replaces the right-hand panel from the previous round. Projects saved before this round open unchanged, and the drawing, nesting, cutting and export logic is unchanged.
+
+**Layout**
+
+- **Top:** the menus (File, Edit, View, Object, Arrange, CNC), undo and redo, Open, Save, Export SVG, G-code and export, Help, the machine profile, and the language button.
+  - The machine chip shows whether the profile has been checked on the machine. It also says plainly that the app writes TAP files for Mach3 and does not connect to the machine.
+- **Left:** a narrow rail of icons with one panel beside it.
+  - The rail is in three groups:
+    - **Canvas tools:** select, zoom/measure, lines, rectangle, ellipse, shapes, text.
+    - **Design panels:** fonts, size, position and transform, align, convert text to curves, join/weld, SVG and layers.
+    - **Production screens:** CNC nesting, foam cutting, cutting parameters, animation and preview.
+  - The panel always shows the settings for what is in use:
+    - The current tool's settings.
+    - The selection's properties when something is selected; deselecting goes back to the tool's settings.
+    - The chosen panel or screen.
+  - Each panel has a search box for tools and commands, and its sections can be folded. It can be widened by dragging its right edge (the width is remembered) and hidden with Ctrl+B or the rail's last button. When it is hidden, the canvas takes the room.
+- **Centre:** the canvas only. Nothing is docked to its right.
+- **Bottom:**
+  - A status line: cursor, zoom, selection size, layer, save state, job progress, and the machine.
+  - Above it, a cutting timeline that can be folded: playback once a path exists, otherwise a short cutting summary.
+
+**Every important icon has a tooltip with its shortcut.**
+
+**Phones and portrait tablets:**
+
+- The rail runs along the bottom.
+- The panel opens as a sheet between the canvas and the rail, so it never covers the canvas or the status line.
+- The menus open from the ☰ button.
+
+**What moved**
+
+| Was | Now |
+| --- | --- |
+| Properties panel on the right of the Design page, with its own tabs | The left dock, one panel per job |
+| Property bar under the menus | The same fields in the dock: Draw, Text & fonts, Size, Selection |
+| Design menu bar above the canvas | In the top bar |
+| Twelve Design menus | Six; the Help, Tools, Layout, Text, Path and Window commands are in File, Edit, View, Object and Arrange |
+| Theme button in the top bar | View → Theme (dark is the default) |
+| *New* button in the top bar | File → New |
+| Home, Projects, Shop and Settings in the dock | File menu, the logo (Home) and Open (Projects) |
+| Pinning tools in the dock | Removed; the dock's search finds any tool or command |
+| Phone tab bar | The rail along the bottom |
+
+Covered at the time by `tests/e2e/dock.spec.ts`, which the overhaul below replaced with `tests/e2e/shell.spec.ts`:
+
+- no right-hand sidebar;
+- every rail item opens its own panel;
+- the drawing is kept while switching;
+- the canvas widens when the panel folds;
+- search and tooltips;
+- the folding bottom bar;
+- no horizontal overflow at 1280, 820 and 390 px.
+
+## The overhaul: one frame for the whole app (2026-11-04)
+
+The rounds above moved panels from side to side without fixing the cause, which [UI_ARCHITECTURE_2026-11.md](UI_ARCHITECTURE_2026-11.md) sets out. The main problems were these:
+
+- The same value could be typed in several places.
+- Production was five screens that all showed the same canvas.
+- Commands and settings were mixed in one dock.
+- New, Open and Save As could leak text, undo history or autosaves into another document.
+
+This round replaces the shell instead of patching it. The drawing, nesting, cutting-path, G-code and export engines are unchanged, saved projects open as before, and the brand is **រៀបអក្សរ CNC**.
+
+**The frame, the same in both views of a document (Design, and Nest & Cut)**
+
+| Area | What it holds |
+| --- | --- |
+| Top bar | Logo and name (to Start). File, Edit, View, Text, Object, Arrange, CNC, Window and Help. The document's name and save state, the Design / Nest & Cut switch, undo and redo, language, and the Properties button |
+| Property bar | What the current tool or selection can do, with the same height and position for every tool, so the canvas never moves. The page with nothing selected; drawing options with a drawing tool (followed by the selection's commands when something is selected); size, rotate, flip, join, separate, clean, group, order, Check and Send for a selection; text size and Convert for the Text tool; node commands for the Shape tool; zoom for Zoom, Pan and Measure; sheets, select, zoom, layers and Nest in Nest & Cut |
+| Toolbox (left) | Pick, Shape, Text, Rectangle, Ellipse, Line/Polyline/Freehand, Polygon/Star/Spiral/Grid, Zoom/Pan/Measure. Flyouts open from a small corner mark, and tooltips name each tool with its shortcut. In Nest & Cut: Select and Pan; zoom, select-all and snap are on the property bar |
+| Canvas | The page (white in both themes), rulers, grid and snap, handles, and the node overlay. In Nest & Cut: the sheet, toolpath, bridges, zones and playback |
+| Properties (right) | One panel that can be folded (Ctrl+B) and resized from its left edge. Its sections follow the context. With nothing selected: Document, Grid, Layers, CNC. With the Text tool: Text. With a selection: Object, Text curves, Position & size, Transform, Align, Curves, Layers, CNC. In Nest & Cut it holds the job in order (Pieces, Foam sheet & nesting, Machine, Cutting path, Simulation, Export), each with a done / out of date / errors mark and a *Next step* button at the foot. Only the most relevant sections open by default; for a selection that is Object and Position & size |
+| Status bar | Cursor, selection size, unit (mm/cm, changeable), zoom, object or piece count, the machine and its check state, save state |
+
+**Rules the frame keeps**
+
+- **A value you type has one place to be typed.** Options holds preferences only: language, theme, unit, beginner or advanced commands, toolbars, fonts and storage. The Grid section no longer repeats the beginner/advanced switch. The Nesting, Toolpath and Machine windows are larger editors of the same settings, with a Cancel. While one is open, its Properties section says *These settings are open in the … window* instead of drawing a second set of fields.
+- **Commands can have several ways in**: a menu, the property bar, a section button and a shortcut.
+- **Window → Layers and Page setup always show their section.** Page setup clears the selection to show the page. Layers is in the selection's sections too, where *Move here* puts the selection on another layer.
+- **Send to production moves on.** It takes the pieces to Nest & Cut with the nesting section open, because nesting is the next step.
+- **There is one primary button at a time** in Nest & Cut: the *Next step* at the foot of Properties. The Nest buttons in the section and on the property bar are secondary.
+
+**Start, Open and Options**
+
+- **Start** has two columns. The left holds New, Quick job, Open, Import SVG and the workshop. The right holds the open document with its thumbnail, recent documents, the five steps and the fonts used last.
+- **Open** and **Options** are windows over the work, not pages. Choosing the open document in Open now closes the window.
+
+**Shape tool (F10)**
+
+- Pick nodes by clicking them or by dragging a box, then drag them or nudge them with the arrow keys.
+- Double-click adds a node, and Delete removes nodes. Add node, To curve and To line are on the property bar.
+- Each change is one undo step.
+- Node marks shrink when a Khmer word has hundreds of nodes, so the letter stays readable.
+
+**Responsive**
+
+| Width | Behaviour |
+| --- | --- |
+| ≥ 1280 | Everything docked |
+| 1024–1279 | Logo without the name, view switch as icons |
+| 600–1023 | Menus under ☰. Properties opens over the canvas as a drawer with a backdrop that closes it |
+| < 600 | Toolbox along the bottom. Properties as a bottom sheet. The language button is on Start; in the workspace it is in Edit → Options |
+
+New opens the Text tool with its text box showing, also on tablets and phones, so the operator can type straight away.
+
+**Bugs found and fixed during this round**
+
+- A crash (React #185) on a fresh document with the Pick tool. The page-size selector returned a new object on every read.
+- A crash in development, *Cannot access 'openArrange' before initialization*, caused by a circular import.
+- With the Nesting window open, its mode and arrangement radio buttons shared their group name with the copy in the panel behind it, so clicking them in the window did nothing.
+- The Properties drawer was 1 px wide at 768 px and pushed the page sideways.
+- A stray icon floated on Start, because the thumbnail placeholder reused the canvas's `.empty` class.
+- *Go to Nesting* on the canvas opened a window instead of nesting.
+- Window → Layers did nothing while something was selected.
+- **Data safety:** a change made less than 0.6 s before a settings window opened was not written until the window closed, and save-on-hide could not write it meanwhile. A reload at that moment lost the nesting result. It is now written when the window opens. Nesting results, imports and Apply are now written at once instead of after the typing delay.
+- The status bar never hid anything on small screens, because one rule was more specific than the responsive rules. On phones it pushed the machine button off screen. It now drops the cursor, shows a selection's size alone and the save state as its icon.
+- The command palette highlighted a disabled command, so Enter did nothing. The highlight now starts on the first command that can run.
+- On phones the language button is on Start again; it is hidden only inside the crowded workspace, where it stays in Edit → Options.
+
+**Tests for this round**
+
+- `tests/e2e/shell.spec.ts`: the frame, the property bar, the Properties sections, Ctrl+B, tooltips and flyouts, the status bar, and the six screen sizes.
+- `tests/e2e/data-safety.spec.ts`: two Khmer documents, New, Open, Save As, undo, reload, and a second tab.
+- `tests/e2e/shape-tool.spec.ts`: the Shape tool.
+- `tests/unit/data-safety.test.ts`: the document store against an IndexedDB-like store with conflict checks, and saving around a settings window.
+
+The older specs now reach every place the way a user would, through the view switch, the Properties sections and the menus (`tests/e2e/nav.ts`).

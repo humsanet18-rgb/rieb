@@ -9,11 +9,28 @@ export type Theme = 'light' | 'dark';
 export type ToolModal = 'import' | 'text' | 'nest' | 'toolpath' | 'machine' | 'gcode' | 'export';
 /** The Design workspace's own windows. */
 export type DesignDialog = 'palette' | 'shortcuts' | 'customize' | 'options' | 'fonts';
-export type Dialog = 'help' | { report: string } | { tool: ToolModal } | { design: DesignDialog } | null;
+/** Windows of the app itself: Open (the documents on this device) and About. */
+export type AppDialog = 'open' | 'about';
+export type Dialog = 'help' | { report: string } | { tool: ToolModal } | { design: DesignDialog } | { app: AppDialog } | null;
 
-/** Every screen in the app. The work sections share the sheet canvas; the others are full pages. */
-export type Section = 'home' | 'quick' | 'design' | 'import' | 'nest' | 'path' | 'editor' | 'projects' | 'shop' | 'settings';
-export const WORK_SECTIONS: Section[] = ['import', 'nest', 'path', 'editor'];
+/**
+ * Every screen in the app. 'design' and the five sheet sections are the one workspace: 'design' is its Design view, and
+ * the sheet sections are its Nest & Cut view, each focusing one section of the Properties panel. The rest are pages.
+ * 'projects' and 'settings' open as windows over the current screen (see `go`).
+ */
+export type Section = 'home' | 'quick' | 'design' | 'import' | 'nest' | 'machine' | 'path' | 'editor' | 'projects' | 'shop' | 'settings';
+export const WORK_SECTIONS: Section[] = ['import', 'nest', 'machine', 'path', 'editor'];
+/** Screens of the workspace: the Design view and the Nest & Cut view. */
+export const DOCK_SECTIONS: Section[] = ['design', ...WORK_SECTIONS];
+
+/** The workspace's two views of one document. */
+export type View = 'design' | 'cut';
+export const viewOf = (s: Section): View | null => (s === 'design' ? 'design' : WORK_SECTIONS.includes(s) ? 'cut' : null);
+
+/** The sections of the Properties panel in the Nest & Cut view, in job order. */
+export type CutSection = 'pieces' | 'nesting' | 'machine' | 'path' | 'simulate' | 'export';
+export const CUT_SECTIONS: CutSection[] = ['pieces', 'nesting', 'machine', 'path', 'simulate', 'export'];
+const CUT_OF: Partial<Record<Section, CutSection>> = { import: 'pieces', nest: 'nesting', machine: 'machine', path: 'path', editor: 'simulate' };
 
 export type CanvasTool = 'pan' | 'select';
 
@@ -36,10 +53,16 @@ export interface UiState {
   lang: Lang;
   theme: Theme;
   section: Section;
-  /** Docked side panels on wide screens. */
+  /** Kept so preferences saved by earlier versions read the same; not used. */
   panels: { left: boolean; right: boolean };
-  /** The panel shown over the canvas on narrow screens, if any. */
-  drawer: 'left' | 'right' | 'menu' | null;
+  /** The Properties panel is docked open on wide screens. */
+  inspector: boolean;
+  /** On tablets and phones the Properties panel is shown over the canvas only while this is set. */
+  drawer: 'props' | null;
+  /** The Nest & Cut view shows the cutting simulation row above the status bar once there is a path. */
+  bottom: boolean;
+  /** The Properties section the Nest & Cut view brings forward, and a counter so asking again scrolls to it again. */
+  cutFocus: { section: CutSection; n: number };
   dialog: Dialog;
   selected: string[];
   sheet: number;
@@ -68,20 +91,18 @@ export interface UiState {
   layersOpen: boolean;
   /** Dragged pieces land on whole multiples of SNAP_MM. */
   snap: boolean;
-  /** Tool ids pinned to the top of the dock. */
-  pinned: string[];
-  /** Width of the docked properties panel in px. */
+  /** Width of the Properties panel in px. */
   propsWidth: number;
   /** The unit for lengths people type and read on the design page and in the Text tool. Values are always stored in mm. */
   unit: LengthUnit;
 }
 
 export const SNAP_MM = 5;
-export const PROPS_WIDTH = { min: 240, max: 480, initial: 288 };
+export const PROPS_WIDTH = { min: 260, max: 480, initial: 300 };
 
 const PREFS = 'rieb-snor.prefs';
 export type LengthUnit = 'mm' | 'cm';
-type Prefs = Partial<Pick<UiState, 'lang' | 'theme' | 'layers' | 'panels' | 'guided' | 'snap' | 'pinned' | 'propsWidth' | 'unit'>>;
+type Prefs = Partial<Pick<UiState, 'lang' | 'theme' | 'layers' | 'panels' | 'guided' | 'snap' | 'propsWidth' | 'unit' | 'bottom' | 'inspector'>>;
 function readPrefs(): Prefs {
   try { return JSON.parse(localStorage.getItem(PREFS) || '{}'); } catch { return {}; }
 }
@@ -89,26 +110,47 @@ const prefs = readPrefs();
 
 export const uiStore = new Store<UiState>({
   lang: prefs.lang === 'en' ? 'en' : 'km',
-  theme: prefs.theme === 'dark' ? 'dark' : prefs.theme === 'light' ? 'light' : (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
-  section: 'home', panels: { left: true, right: true, ...prefs.panels }, drawer: null,
+  // The workspace is dark like a photo editor's, unless the operator chose the light theme.
+  theme: prefs.theme === 'light' ? 'light' : 'dark',
+  section: 'home', panels: { left: true, right: true, ...prefs.panels }, inspector: prefs.inspector !== false, drawer: null, bottom: prefs.bottom !== false,
+  cutFocus: { section: 'nesting', n: 0 },
   dialog: null, selected: [], sheet: 0, highlightRow: null,
   layers: { designs: true, toolpath: true, direction: true, bridges: true, zones: true, start: true, grid: true, order: false, rows: true, issues: true, dims: true, ...prefs.layers },
   job: null, toolpaths: null, toolpathKey: null, toolpathBusy: false, toast: null, failures: [], confirmed: false,
   playback: { position: 0, playing: false, speed: 10 }, shopTab: 'dashboard', shopOrder: null, follow: false, flash: null,
   guided: prefs.guided === true, tool: 'pan', layersOpen: false, snap: prefs.snap === true,
-  pinned: Array.isArray(prefs.pinned) ? prefs.pinned.filter(x => typeof x === 'string').slice(0, 12) : [],
   propsWidth: typeof prefs.propsWidth === 'number' ? Math.min(PROPS_WIDTH.max, Math.max(PROPS_WIDTH.min, prefs.propsWidth)) : PROPS_WIDTH.initial,
   unit: prefs.unit === 'cm' ? 'cm' : 'mm'
 });
 
 export function savePrefs(): void {
-  const { lang, theme, layers, panels, guided, snap, pinned, propsWidth, unit } = uiStore.get();
-  try { localStorage.setItem(PREFS, JSON.stringify({ lang, theme, layers, panels, guided, snap, pinned, propsWidth, unit })); } catch { /* preferences just reset next time */ }
+  const { lang, theme, layers, panels, guided, snap, propsWidth, unit, bottom, inspector } = uiStore.get();
+  try { localStorage.setItem(PREFS, JSON.stringify({ lang, theme, layers, panels, guided, snap, propsWidth, unit, bottom, inspector })); } catch { /* preferences just reset next time */ }
 }
 
-/** Opens a screen; on narrow screens the work panel slides up so its controls are at hand. */
+/**
+ * Opens a screen. A sheet section opens the Nest & Cut view with that section of the Properties panel brought forward.
+ * Projects and Settings are windows (Open, Options) over the current screen, so the work stays where it was.
+ */
 export function go(section: Section): void {
-  uiStore.patch({ section, drawer: WORK_SECTIONS.includes(section) ? 'left' : null, highlightRow: null });
+  const s = uiStore.get();
+  if (section === 'projects') { uiStore.patch({ dialog: { app: 'open' } }); return; }
+  if (section === 'settings') { uiStore.patch({ dialog: { design: 'options' } }); return; }
+  const cut = CUT_OF[section];
+  uiStore.patch({ section, highlightRow: null, ...(cut ? { cutFocus: { section: cut, n: s.cutFocus.n + 1 } } : {}) });
+}
+
+/** Switches the workspace's view; Nest & Cut opens on the section it showed last. */
+export function goView(view: View): void {
+  if (view === 'design') { go('design'); return; }
+  const back = (Object.keys(CUT_OF) as Section[]).find(k => CUT_OF[k] === uiStore.get().cutFocus.section) ?? 'nest';
+  go(back);
+}
+
+/** Brings one section of the Nest & Cut Properties forward without changing the screen's name. */
+export function focusCut(section: CutSection): void {
+  const s = uiStore.get();
+  uiStore.patch({ cutFocus: { section, n: s.cutFocus.n + 1 } });
 }
 
 export const modalOf = (d: Dialog): ToolModal | null => (d && typeof d === 'object' && 'tool' in d ? d.tool : null);
@@ -122,16 +164,23 @@ export function closeModal(): void {
   uiStore.patch({ dialog: null });
 }
 
-/** Widths below which a panel floats over the canvas instead of sitting beside it; they match the stylesheet. */
-const NARROW = { left: '(max-width: 899px)', right: '(max-width: 1199px)' };
-export const isNarrow = (side: 'left' | 'right'): boolean => typeof matchMedia === 'function' && matchMedia(NARROW[side]).matches;
+/** Width below which the Properties panel is shown over the canvas instead of beside it; it matches the stylesheet. */
+const NARROW = '(max-width: 1023px)';
+export const isNarrow = (): boolean => typeof matchMedia === 'function' && matchMedia(NARROW).matches;
 
-/** Collapses a docked panel on wide screens, or opens and closes its drawer on narrow ones. */
-export function togglePanel(side: 'left' | 'right'): void {
+/** Shows or hides the Properties panel: docked on wide screens, over the canvas on tablets and phones. */
+export function togglePanel(): void {
   const s = uiStore.get();
-  if (isNarrow(side)) { uiStore.patch({ drawer: s.drawer === side ? null : side }); return; }
-  uiStore.patch({ panels: { ...s.panels, [side]: !s.panels[side] } });
+  if (isNarrow()) { uiStore.patch({ drawer: s.drawer === 'props' ? null : 'props' }); return; }
+  uiStore.patch({ inspector: !s.inspector });
   savePrefs();
+}
+
+/** Brings the Properties panel into view. On tablets and phones it only opens when asked (`force`), so it never covers the work by surprise. */
+export function showPanel(force = false): void {
+  const s = uiStore.get();
+  if (isNarrow()) { if (force && s.drawer !== 'props') uiStore.patch({ drawer: 'props' }); return; }
+  if (!s.inspector) { uiStore.patch({ inspector: true }); savePrefs(); }
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined, toastId = 0;

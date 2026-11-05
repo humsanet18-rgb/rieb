@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { translate, useT } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { Modal } from '../../components/modal';
@@ -25,6 +25,8 @@ function CommandPalette() {
       return words.every(w => text.includes(w));
     });
   }, [q, advanced]);
+  // The highlight starts on the first command that can run now, so Enter does something.
+  useEffect(() => { setAt(Math.max(0, list.findIndex(c => isEnabled(c)))); }, [list]);
   const run = (c: Command | undefined) => {
     if (!c || !isEnabled(c)) return;
     close();
@@ -39,7 +41,7 @@ function CommandPalette() {
     <Modal size="center" title={t('design.cmd.palette')} icon="command" testId="design-palette" onClose={close}>
       <input type="search" className="palette-input" value={q} placeholder={t('design.palette.search')} aria-label={t('design.palette.search')} data-autofocus
         aria-controls="palette-list" aria-activedescendant={list[at] ? `pal-${list[at].id}` : undefined}
-        onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={onKey} data-testid="palette-input" />
+        onChange={e => setQ(e.target.value)} onKeyDown={onKey} data-testid="palette-input" />
       <ul id="palette-list" className="palette-list" role="listbox" aria-label={t('design.cmd.palette')}>
         {list.map((c, k) => (
           <li key={c.id} id={`pal-${c.id}`} role="option" aria-selected={k === at} aria-disabled={!isEnabled(c)} className={(k === at ? 'on' : '') + (isEnabled(c) ? '' : ' off')}

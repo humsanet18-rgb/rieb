@@ -9,8 +9,12 @@ import type { Layout, PlacedPiece } from '../../types/project';
 import { itemBox, layoutStats, moveToSheet, partOf, placeItem, positionPiece, rotatePiece, sheetItems, unionBox, updatePiece } from '../nesting/model';
 import { AlignTools } from './AlignTools';
 
-/** Drag (or arrow keys) on the panel's left edge to widen it; the width is remembered. */
-export function ResizeHandle() {
+/**
+ * Drag (or arrow keys) on a side panel's inner edge to change its width; the width is remembered. Double-click restores
+ * it. `side` is the edge the handle sits on: 'left' for a panel docked on the right of the screen.
+ */
+export function ResizeHandle({ side = 'right' }: { side?: 'left' | 'right' }) {
+  const dir = side === 'left' ? -1 : 1;
   const { t } = useT();
   const width = useStore(uiStore, s => s.propsWidth);
   const set = (w: number) => uiStore.patch({ propsWidth: Math.round(Math.min(PROPS_WIDTH.max, Math.max(PROPS_WIDTH.min, w))) });
@@ -18,24 +22,24 @@ export function ResizeHandle() {
     e.preventDefault();
     const startX = e.clientX, start = width, el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
-    const move = (ev: globalThis.PointerEvent) => set(start + (startX - ev.clientX));
+    const move = (ev: globalThis.PointerEvent) => set(start + dir * (ev.clientX - startX));
     const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); savePrefs(); };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
   };
   return (
-    <div className="props-resize" role="separator" aria-orientation="vertical" aria-label={t('panel.resize')} tabIndex={0}
-      aria-valuemin={PROPS_WIDTH.min} aria-valuemax={PROPS_WIDTH.max} aria-valuenow={width} data-testid="props-resize"
+    <div className={'props-resize ' + side} role="separator" aria-orientation="vertical" aria-label={t('panel.resize')} tabIndex={0}
+      aria-valuemin={PROPS_WIDTH.min} aria-valuemax={PROPS_WIDTH.max} aria-valuenow={width} data-testid="dock-resize"
       onPointerDown={onPointerDown} onDoubleClick={() => { set(PROPS_WIDTH.initial); savePrefs(); }}
       onKeyDown={e => {
-        const step = e.key === 'ArrowLeft' ? 16 : e.key === 'ArrowRight' ? -16 : 0;
+        const step = (e.key === 'ArrowRight' ? 16 : e.key === 'ArrowLeft' ? -16 : 0) * dir;
         if (step) { e.preventDefault(); set(width + step); savePrefs(); }
       }} />
   );
 }
 
-/** The selected pieces, as the first card of the panel beside the sheet; nothing while none is selected. */
+/** The selected pieces, as the first card of the dock's panel; nothing while none is selected. */
 export function SelectionCard() {
   const { t } = useT();
   const project = useStore(projectStore, s => s.project);
@@ -129,7 +133,7 @@ function PieceProps({ layout, piece }: { layout: Layout; piece: PlacedPiece }) {
   );
 }
 
-/** The layout's totals and the shown sheet's; they sit in the screen's own panel, so the right one is only for a selection. */
+/** The layout's totals and the shown sheet's, in the dock's panel. */
 export function JobTotals({ layout, head = true }: { layout: Layout; head?: boolean }) {
   const { t, lang } = useT();
   const project = useStore(projectStore, s => s.project);

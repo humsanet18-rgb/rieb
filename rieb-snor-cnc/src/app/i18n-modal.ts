@@ -1,8 +1,6 @@
 /** The tool dock, the workflow modals, machine calibration and G-code checks. */
 export const modalEn = {
-  'dock.label': 'Tools', 'dock.group.pinned': 'Pinned', 'dock.group.canvas': 'Canvas', 'dock.group.design': 'Design', 'dock.group.produce': 'Production', 'dock.group.manage': 'Manage',
-  'dock.customize': 'Pin tools', 'dock.done': 'Done', 'dock.pin': 'Pin {name} to the top', 'dock.unpin': 'Unpin {name}',
-  'dock.pinned.toast': '{name} pinned to the top of the tools.', 'dock.unpinned': '{name} unpinned.', 'dock.opensWindow': 'opens a window',
+  'dock.label': 'Tools', 'dock.group.canvas': 'Canvas', 'dock.group.design': 'Design', 'dock.group.produce': 'Production',
   'tool.importSvg': 'Import SVG', 'tool.gcode': 'G-code check', 'tool.snap': 'Snap moves to a {mm} mm grid',
   'workflow.label': 'Job steps', 'panel.resize': 'Resize the properties panel',
   'status.saved': 'Saved', 'status.unsaved': 'Unsaved changes', 'status.flagged': '{n} need a look',
@@ -90,9 +88,7 @@ export const modalEn = {
 };
 
 export const modalKm: Record<keyof typeof modalEn, string> = {
-  'dock.label': 'ឧបករណ៍', 'dock.group.pinned': 'បានខ្ទាស់', 'dock.group.canvas': 'ផ្ទាំងគូរ', 'dock.group.design': 'រចនា', 'dock.group.produce': 'ផលិតកម្ម', 'dock.group.manage': 'គ្រប់គ្រង',
-  'dock.customize': 'ខ្ទាស់ឧបករណ៍', 'dock.done': 'រួចរាល់', 'dock.pin': 'ខ្ទាស់ {name} នៅខាងលើ', 'dock.unpin': 'ដក {name} ចេញពីការខ្ទាស់',
-  'dock.pinned.toast': 'បានខ្ទាស់ {name} នៅខាងលើឧបករណ៍។', 'dock.unpinned': 'បានដក {name} ចេញពីការខ្ទាស់។', 'dock.opensWindow': 'បើកផ្ទាំងថ្មី',
+  'dock.label': 'ឧបករណ៍', 'dock.group.canvas': 'ផ្ទាំងគូរ', 'dock.group.design': 'រចនា', 'dock.group.produce': 'ផលិតកម្ម',
   'tool.importSvg': 'នាំចូល SVG', 'tool.gcode': 'ពិនិត្យ G-code', 'tool.snap': 'ផ្លាស់ទីតាមក្រឡា {mm} mm',
   'workflow.label': 'ជំហានការងារ', 'panel.resize': 'ប្ដូរទំហំផ្ទាំងលក្ខណៈ',
   'status.saved': 'បានរក្សាទុក', 'status.unsaved': 'មានការកែប្រែមិនទាន់រក្សាទុក', 'status.flagged': '{n} ត្រូវពិនិត្យ',

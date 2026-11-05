@@ -3,13 +3,14 @@ import { buildParts } from '../../engines/geometry-engine/parts';
 import type { OutlineResult } from '../../engines/text-engine/outline';
 import { findTop, pathItem, toPolygons, transformItem, translate, updateItems } from '../../engines/vector-engine/document';
 import { DEFAULT_STYLE, type PathItem, type Subpath, type TextSource } from '../../engines/vector-engine/types';
+import { isCurrent, sessionToken } from '../../stores/project-store';
 import { Store } from '../../stores/store';
-import { toast } from '../../stores/ui-store';
+import { go, showPanel, toast, uiStore } from '../../stores/ui-store';
 import type { Point, Polygon } from '../../types/geometry';
 import { glyphPolygons, shapeOutlines, textToRings } from '../text/convert';
 import { canOutline } from '../text/outline-fonts';
 import { TextRenderError, type TextRenderCode } from '../text/render';
-import { editText, fontOf, inputKey, textProblems, textStore, type TextDraft } from '../text/text-store';
+import { editText, fontOf, inputKey, MAX_HEIGHT, MIN_HEIGHT, textProblems, textStore, type TextDraft } from '../text/text-store';
 import { addItem, currentDoc, editDoc } from './actions';
 import { designStore } from './design-store';
 
@@ -35,9 +36,35 @@ export const textTool = new Store<TextToolState>({ at: [20, 20], preview: null, 
 
 /** Opens the Text tool, optionally with one field focused. */
 export function startTextTool(field?: TextField): void {
-  designStore.patch({ tool: 'text', menu: null, props: true });
+  if (uiStore.get().section !== 'design') go('design');
+  designStore.patch({ tool: 'text', panel: null, menu: null });
+  showPanel(true);
   if (field) textTool.patch({ focus: { field, n: (textTool.get().focus?.n ?? 0) + 1 } });
   void refreshPreview();
+}
+
+/**
+ * A total width the operator typed. The letter height is scaled to reach it; letter spacing and line gaps do not scale,
+ * so each new preview corrects the height again, a few times at most, until the width is within 0.05 mm.
+ */
+let widthTarget: { w: number; tries: number } | null = null;
+
+export function setTextWidth(w: number): void {
+  const r = textTool.get().preview?.result;
+  if (!r || r.width <= 0 || !(w > 0)) return;
+  widthTarget = { w, tries: 0 };
+  towardWidth(r.width);
+}
+
+function towardWidth(current: number): void {
+  const target = widthTarget;
+  if (!target) return;
+  if (Math.abs(current - target.w) < 0.05 || target.tries >= 4) { widthTarget = null; return; }
+  target.tries++;
+  const h = textStore.get().refHeight;
+  const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(h * (target.w / current) * 1000) / 1000));
+  if (next === h) { widthTarget = null; return; }
+  editText({ refHeight: next });
 }
 
 let pending = 0;
@@ -51,7 +78,10 @@ export async function refreshPreview(): Promise<void> {
   textTool.patch({ status: 'loading' });
   try {
     const result = await shapeOutlines(convertInput(s, font));
-    if (ticket === pending) textTool.patch({ preview: { key, result }, status: 'ready', error: null, detail: '' });
+    if (ticket === pending) {
+      textTool.patch({ preview: { key, result }, status: 'ready', error: null, detail: '' });
+      towardWidth(result.width);
+    }
   } catch (e) {
     if (ticket === pending) textTool.patch({ preview: null, status: 'error', error: e instanceof TextRenderError ? e.code : 'font-bad', detail: e instanceof TextRenderError ? e.detail : '' });
   }
@@ -79,6 +109,7 @@ export async function convertToCurves(): Promise<boolean> {
   const problems = textProblems(s);
   if (!font || problems.text || problems.settings || tool.busy) return false;
   textTool.patch({ busy: true, error: null, detail: '' });
+  const token = sessionToken();
   try {
     let subpaths: Subpath[], nonzero = false;
     const outline = canOutline(font);
@@ -90,6 +121,8 @@ export async function convertToCurves(): Promise<boolean> {
       // Fonts without a readable file are traced; tracing already merges what touches.
       subpaths = nodesOf((await textToRings(convertInput(s, font))).rings);
     }
+    // Shaping is asynchronous: text typed for one document never lands in another opened meanwhile.
+    if (!isCurrent(token)) return false;
     const source: TextSource = { text: s.text, font: font.id, refGlyph: s.refGlyph.trim(), refHeight: s.refHeight, align: s.align, lineGap: s.lineGap, tracking: s.tracking, joined: s.join || !outline };
     const name = s.text.replace(/\s+/g, ' ').trim().slice(0, 40);
     const base: PathItem = { ...pathItem('text', name, subpaths, DEFAULT_STYLE), ...(nonzero ? { fillRule: 'nonzero' as const } : {}), text: source };
@@ -106,7 +139,7 @@ export async function convertToCurves(): Promise<boolean> {
     toast(tr(editing ? 'tt.updated' : 'tt.converted', { pieces, holes }));
     return true;
   } catch (e) {
-    textTool.patch({ busy: false, error: e instanceof TextRenderError ? e.code : 'blank', detail: e instanceof TextRenderError ? e.detail : '' });
+    if (isCurrent(token)) textTool.patch({ busy: false, error: e instanceof TextRenderError ? e.code : 'blank', detail: e instanceof TextRenderError ? e.detail : '' });
     return false;
   }
 }

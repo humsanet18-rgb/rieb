@@ -7,7 +7,8 @@ const DB_NAME = 'rieb-snor-cnc', DB_VERSION = 1;
 export interface ProjectSummary { id: string; name: string; updatedAt: string; designs: number; sheets: number; thumb?: Thumb }
 
 export class StorageError extends Error {
-  constructor(public reason: 'unavailable' | 'quota' | 'failed', cause?: unknown) {
+  /** 'conflict': another tab saved this project after this tab last loaded or saved it, so nothing was written. */
+  constructor(public reason: 'unavailable' | 'quota' | 'failed' | 'conflict', cause?: unknown) {
     super(`Local storage ${reason}${cause instanceof Error ? ': ' + cause.message : ''}`);
   }
 }
@@ -62,6 +63,32 @@ export const saveProject = (p: Project): Promise<void> => tx(['projects', 'summa
   t.objectStore('projects').put(p);
   t.objectStore('summaries').put(summaryOf(p));
 });
+
+/**
+ * Saves a project only if the stored copy is still the one this tab knows: `expected` is the `updatedAt` this tab last
+ * loaded or saved, or null for a project it has never stored. The check and the write are one transaction, so another
+ * tab cannot slip a save in between. A mismatch writes nothing and rejects with a 'conflict' StorageError.
+ */
+export async function saveProjectChecked(p: Project, expected: string | null): Promise<void> {
+  const db = await open();
+  return new Promise<void>((resolve, reject) => {
+    let t: IDBTransaction, conflict = false;
+    try {
+      t = db.transaction(['projects', 'summaries'], 'readwrite');
+      const projects = t.objectStore('projects');
+      const get = projects.get(p.id);
+      get.onsuccess = () => {
+        const stored = get.result as Project | undefined;
+        if (stored && stored.updatedAt !== expected && stored.updatedAt !== p.updatedAt) { conflict = true; t.abort(); return; }
+        projects.put(p);
+        t.objectStore('summaries').put(summaryOf(p));
+      };
+    } catch (e) { reject(new StorageError('failed', e)); return; }
+    t.oncomplete = () => resolve();
+    t.onerror = () => { if (!conflict) reject(new StorageError(t.error?.name === 'QuotaExceededError' ? 'quota' : 'failed', t.error)); };
+    t.onabort = () => reject(conflict ? new StorageError('conflict') : new StorageError(t.error?.name === 'QuotaExceededError' ? 'quota' : 'failed', t.error));
+  });
+}
 
 export const loadProject = (id: string): Promise<Project | undefined> =>
   tx<Project | undefined>(['projects'], 'readonly', t => t.objectStore('projects').get(id));
