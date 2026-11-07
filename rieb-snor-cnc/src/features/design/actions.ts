@@ -45,9 +45,14 @@ export function selection(): string[] {
 const select = (ids: string[]) => designStore.patch({ selected: ids });
 export const hasSelection = (min = 1): boolean => selection().length >= min;
 
+/** One undo step, however many objects. */
+export function addToPage(items: VItem[]): void {
+  editDoc(d => addItems(d, items));
+  select(items.map(i => i.id));
+}
+
 export function addItem(item: VItem): void {
-  editDoc(d => addItems(d, [item]));
-  select([item.id]);
+  addToPage([item]);
 }
 
 export function deleteSelection(): void {

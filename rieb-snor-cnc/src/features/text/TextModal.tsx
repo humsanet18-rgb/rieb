@@ -9,7 +9,7 @@ import { TextStage } from './TextStage';
 
 /** The next job starts by typing, once the question has gone and the new row is on screen. */
 async function startNewJob(): Promise<void> {
-  if (await newJob()) requestAnimationFrame(() => document.querySelector<HTMLElement>('.text-row textarea')?.focus());
+  if (await newJob()) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="text-modal"] .text-row textarea')?.focus());
 }
 
 /**

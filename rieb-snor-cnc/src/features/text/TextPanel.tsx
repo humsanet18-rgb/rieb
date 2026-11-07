@@ -13,6 +13,8 @@ import { PresetManager } from './PresetManager';
 import { MAX_CHARS, scanFonts, textStore } from './text-store';
 
 type StepState = 'done' | 'current' | 'waiting';
+/** Where a row list sits: the window opens over the Text tool, and each needs its own ids. */
+type RowPlace = 'text' | 'tt';
 
 function Step({ n, state, open, onToggle, needs, children, summary }: {
   n: number; state: StepState; open: boolean; onToggle: () => void; needs?: string; children: ReactNode; summary?: string;
@@ -57,7 +59,7 @@ function RowNotices({ v }: { v: RowView }) {
   );
 }
 
-function RowEditor({ v, i, last, focus, onFocused, onNext }: { v: RowView; i: number; last: boolean; focus: boolean; onFocused: () => void; onNext: () => void }) {
+function RowEditor({ v, i, last, focus, onFocused, onNext, prefix }: { v: RowView; i: number; last: boolean; focus: boolean; onFocused: () => void; onNext: () => void; prefix: RowPlace }) {
   const { t } = useT();
   const presets = useStore(batchStore, s => s.presets);
   const fonts = useStore(textStore, s => s.fonts);
@@ -65,6 +67,7 @@ function RowEditor({ v, i, last, focus, onFocused, onNext }: { v: RowView; i: nu
   const box = useRef<HTMLTextAreaElement>(null);
   const { row } = v;
   const hint = useId();
+  const boxId = `${prefix}-${row.id}`;
   useEffect(() => { if (focus) { box.current?.focus(); onFocused(); } }, [focus, onFocused]);
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // A Khmer keyboard may still be composing; that Enter belongs to it.
@@ -74,20 +77,20 @@ function RowEditor({ v, i, last, focus, onFocused, onNext }: { v: RowView; i: nu
     if (!last || row.text.trim()) onNext();
   };
   return (
-    <li className="text-row" data-testid={`text-row-${i}`}>
+    <li className="text-row" data-testid={`${prefix}-row-${i}`}>
       <div className="text-row-head">
-        <label htmlFor={row.id}>{t('text.row', { n: i + 1 })}</label>
+        <label htmlFor={boxId}>{t('text.row', { n: i + 1 })}</label>
         <small id={hint} className={row.text.length > MAX_CHARS ? 'field-error' : 'hint'}>{t('text.chars', { n: row.text.length, max: MAX_CHARS })}</small>
       </div>
-      <textarea id={row.id} ref={box} className="khmer-input" style={fontStyle} rows={Math.max(1, row.text.split('\n').length)} value={row.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
+      <textarea id={boxId} ref={box} className="khmer-input" style={fontStyle} rows={Math.max(1, row.text.split('\n').length)} value={row.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
         aria-invalid={v.problem === 'long'} aria-describedby={hint} onChange={e => editRow(row.id, { text: e.target.value })} onKeyDown={onKeyDown}
-        data-autofocus={i === 0 ? true : undefined} data-testid={`text-input-${i}`} />
+        data-autofocus={i === 0 && prefix === 'text' ? true : undefined} data-testid={`${prefix}-input-${i}`} />
       <div className="text-row-tools">
-        <select value={v.preset ? row.presetId : ''} aria-label={t('text.row.style', { n: i + 1 })} onChange={e => editRow(row.id, { presetId: e.target.value })} data-testid={`text-preset-${i}`}>
+        <select value={v.preset ? row.presetId : ''} aria-label={t('text.row.style', { n: i + 1 })} onChange={e => editRow(row.id, { presetId: e.target.value })} data-testid={`${prefix}-preset-${i}`}>
           {!v.preset && <option value="" disabled>{t('text.row.pickStyle')}</option>}
           {presets.map(p => <option key={p.id} value={p.id}>{fonts.some(f => f.id === p.fontId) ? p.name : `⚠ ${p.name}`}</option>)}
         </select>
-        <button type="button" className="icon-btn" aria-label={t('text.row.delete', { n: i + 1 })} title={t('text.row.delete', { n: i + 1 })} onClick={() => removeRow(row.id)} data-testid={`text-row-delete-${i}`}><Icon name="trash" size={16} /></button>
+        <button type="button" className="icon-btn" aria-label={t('text.row.delete', { n: i + 1 })} title={t('text.row.delete', { n: i + 1 })} onClick={() => removeRow(row.id)} data-testid={`${prefix}-row-delete-${i}`}><Icon name="trash" size={16} /></button>
       </div>
       <RowNotices v={v} />
     </li>
@@ -147,7 +150,7 @@ function ReviewRow({ v, i }: { v: RowView; i: number }) {
   );
 }
 
-function ConvertProgress() {
+export function ConvertProgress() {
   const { t } = useT();
   const busy = useStore(batchStore, s => s.busy)!;
   const inner = busy.stage === 'build' ? 0.9 : busy.done / Math.max(1, busy.lines) * 0.9;
@@ -158,6 +161,30 @@ function ConvertProgress() {
       <p className="progress-note"><b data-testid="text-progress">{t('text.progress', { n: busy.n, total: busy.total })}</b>
         {' · '}{busy.stage === 'build' ? t('text.building') : t('text.converting', { n: Math.min(busy.done + 1, busy.lines), total: busy.lines })}</p>
     </div>
+  );
+}
+
+/** The rows to type in, with Enter moving down them. */
+export function RowList({ prefix }: { prefix: RowPlace }) {
+  const { t } = useT();
+  const s = useStore(batchStore, x => x);
+  const fonts = useStore(textStore, x => x.fonts);
+  const [focusRow, setFocusRow] = useState<string | null>(null);
+  const clearFocus = useCallback(() => setFocusRow(null), []);
+  const moveOn = (i: number) => {
+    const next = s.rows[i + 1];
+    setFocusRow(next ? next.id : addRow());
+  };
+  return (
+    <>
+      <ul className="text-rows">
+        {s.rows.map(row => viewRow(row, s, fonts)).map((v, i) => (
+          <RowEditor key={v.row.id} v={v} i={i} last={i === s.rows.length - 1} focus={focusRow === v.row.id} onFocused={clearFocus} onNext={() => moveOn(i)} prefix={prefix} />
+        ))}
+      </ul>
+      <button type="button" className="btn block" onClick={() => setFocusRow(addRow())} data-testid={`${prefix}-add-row`}><Icon name="plus" size={16} />{t('text.row.add')}</button>
+      <small className="hint">{t('text.row.hint')}</small>
+    </>
   );
 }
 
@@ -187,24 +214,11 @@ export function TextPanel() {
   const isOpen = (n: 1 | 2 | 3) => manual[n] ?? (stage === 'review' ? n === 3 : n !== 3);
   const toggle = (n: 1 | 2 | 3) => setManual(m => ({ ...m, [n]: !isOpen(n) }));
 
-  const [focusRow, setFocusRow] = useState<string | null>(null);
-  const clearFocus = useCallback(() => setFocusRow(null), []);
-  const moveOn = (i: number) => {
-    const next = s.rows[i + 1];
-    setFocusRow(next ? next.id : addRow());
-  };
-
   return (
     <div className="text-flow">
       <ol className="steps" aria-label={t('text.steps')}>
         <Step n={1} state={stateOf(1)} open={isOpen(1)} onToggle={() => toggle(1)} summary={t('text.rowsTyped', { n: views.length })}>
-          <ul className="text-rows">
-            {s.rows.map(row => viewRow(row, s, fonts)).map((v, i) => (
-              <RowEditor key={v.row.id} v={v} i={i} last={i === s.rows.length - 1} focus={focusRow === v.row.id} onFocused={clearFocus} onNext={() => moveOn(i)} />
-            ))}
-          </ul>
-          <button type="button" className="btn block" onClick={() => setFocusRow(addRow())} data-testid="text-add-row"><Icon name="plus" size={16} />{t('text.row.add')}</button>
-          <small className="hint">{t('text.row.hint')}</small>
+          <RowList prefix="text" />
           <PresetManager />
         </Step>
 

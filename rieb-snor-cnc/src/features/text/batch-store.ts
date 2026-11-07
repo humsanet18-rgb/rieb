@@ -10,7 +10,7 @@ import { Store } from '../../stores/store';
 import { closeModal, go, toast } from '../../stores/ui-store';
 import type { Polygon } from '../../types/geometry';
 import { newId } from '../nesting/model';
-import { textToRings } from './convert';
+import { textToRings, type ConvertInput } from './convert';
 import { markRecent } from './font-prefs';
 import { summarise, textDesign, type TextSummary } from './geometry';
 import { MAX_PRESETS, readPresets, validPreset, writePresets, type TextPreset } from './presets';
@@ -33,13 +33,15 @@ export interface BatchState {
   busy: { n: number; total: number; stage: 'render' | 'build'; done: number; lines: number } | null;
   /** Reference glyph height over font size for the live preview, or why it could not be measured. */
   ratios: Record<string, number | TextRenderCode>;
+  /** Counts clean starts, for whatever prepares a new job. */
+  job: number;
 }
 
 const newRow = (presetId: string): TextRow => ({ id: newId('row'), text: '', presetId });
 
 function freshState(): BatchState {
   const presets = readPresets();
-  return { presets, rows: [newRow(presets[0].id)], results: {}, errors: {}, busy: null, ratios: {} };
+  return { presets, rows: [newRow(presets[0].id)], results: {}, errors: {}, busy: null, ratios: {}, job: 0 };
 }
 
 export const batchStore = new Store<BatchState>(freshState());
@@ -79,7 +81,14 @@ export const typedViews = (s: BatchState, fonts: FontChoice[]): RowView[] =>
 
 const currentViews = (): RowView[] => typedViews(batchStore.get(), textStore.get().fonts);
 
-const hasBlockingCheck = (r: RowResult): boolean => r.summary.checks.some(c => c.severity === 'error');
+/** Every typed row can be converted as it stands, so no row is ever left behind without anyone noticing. */
+export const rowsReady = (): boolean => { const views = currentViews(); return views.length > 0 && views.every(v => !v.problem); };
+
+export const rowInput = (row: TextRow, preset: TextPreset, font: FontChoice): ConvertInput => ({
+  text: row.text, font, refGlyph: glyphOf(preset), refHeight: preset.refHeight, align: preset.align, lineGap: preset.lineGap, tracking: 0
+});
+
+export const hasBlockingCheck = (r: RowResult): boolean => r.summary.checks.some(c => c.severity === 'error');
 
 /** Adding is all or nothing, so a row can never be left out of a job without anyone noticing. */
 export const canAddAll = (views: RowView[]): boolean => views.length > 0 && views.every(v => !!v.result && !hasBlockingCheck(v.result));
@@ -98,6 +107,16 @@ export function batchStage(views: RowView[]): BatchStage {
 export const hasUnaddedResults = (): boolean => currentViews().some(v => v.result);
 
 /* ---------- rows ---------- */
+
+const SEEDED_ROWS = 4;
+
+/** Opens an untouched job with a row for each style, so the kinds of text it can hold are there to type in. */
+export function seedRows(): void {
+  const s = batchStore.get(), [first, ...rest] = s.rows;
+  if (rest.length || first.text) return;
+  // The first row stays the same box, so typing in it is not interrupted.
+  batchStore.patch({ rows: s.presets.slice(0, SEEDED_ROWS).map((p, i) => (i ? newRow(p.id) : { ...first, presetId: p.id })) });
+}
 
 /** Adds a row in the style of the row above it; returns its id. */
 export function addRow(): string {
@@ -145,7 +164,7 @@ export function stopConversion(): void {
 export function resetBatch(): void {
   stopRun();
   const s = batchStore.get();
-  batchStore.patch({ rows: [newRow(s.presets[0].id)], results: {}, errors: {}, busy: null, ratios: {} });
+  batchStore.patch({ rows: [newRow(s.presets[0].id)], results: {}, errors: {}, busy: null, ratios: {}, job: s.job + 1 });
 }
 
 /** Resolves to whether the job was cleared. */
@@ -175,9 +194,7 @@ async function convertRow(v: RowView, me: number): Promise<void> {
   const { row, preset, font, key } = v;
   if (!preset || !font || !key) return;
   try {
-    const render = await textToRings(
-      { text: row.text, font, refGlyph: glyphOf(preset), refHeight: preset.refHeight, align: preset.align, lineGap: preset.lineGap, tracking: 0 },
-      (done, lines) => { if (me === run) patchBusy({ done, lines }); });
+    const render = await textToRings(rowInput(row, preset, font), (done, lines) => { if (me === run) patchBusy({ done, lines }); });
     if (me !== run) return;
     patchBusy({ stage: 'build' });
     const running = job = startJob({ kind: 'parts', polys: render.rings });
@@ -234,7 +251,8 @@ export function addAllToProject(): boolean {
 
 /* ---------- SVG ---------- */
 
-const SVG_ROW_GAP_MM = 20;
+/** Between rows stacked in one file or on the page. */
+export const ROW_GAP_MM = 20;
 
 function saveSvg(name: string, results: RowResult[]): void {
   let y = 0, width = 0;
@@ -242,11 +260,11 @@ function saveSvg(name: string, results: RowResult[]): void {
     const box = bboxOf(r.built.parts.flatMap(p => p.outers).flat());
     const dy = y - box.y0;
     const move = (rings: Polygon[]): Polygon[] => rings.map(ring => ring.map(([px, py]) => [px, +(py + dy).toFixed(3)]));
-    y += box.y1 - box.y0 + SVG_ROW_GAP_MM;
+    y += box.y1 - box.y0 + ROW_GAP_MM;
     width = Math.max(width, box.x1);
     return r.built.parts.map(p => ({ outers: move(p.outers), holes: move(p.holes), area: p.area }));
   });
-  saveFile(name, toSVG(items, Math.ceil(width) + 1, Math.ceil(y - SVG_ROW_GAP_MM) + 1, null), 'image/svg+xml');
+  saveFile(name, toSVG(items, Math.ceil(width) + 1, Math.ceil(y - ROW_GAP_MM) + 1, null), 'image/svg+xml');
   toast(tr('toast.saved', { name }));
 }
 

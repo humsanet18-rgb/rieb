@@ -3,17 +3,16 @@ import { LengthField, useLength } from '../../app/units';
 import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { Check } from '../../components/ui';
-import { findTop } from '../../engines/vector-engine/document';
 import { useStore } from '../../stores/store';
 import { openModal } from '../../stores/ui-store';
 import { canOutline } from '../text/outline-fonts';
 import { FontPicker, useTextFontStyle } from '../text/FontPicker';
 import { editText, fontOf, inputKey, MAX_CHARS, MAX_HEIGHT, MAX_TRACKING, MIN_HEIGHT, MIN_TRACKING, scanFonts, textProblems, textStore } from '../text/text-store';
-import { currentDoc } from './actions';
 import { command, isEnabled } from './commands';
 import { designStore } from './design-store';
 import { useCommandStates } from './MenuBar';
-import { cancelTextEdit, convertToCurves, refreshPreview, setTextWidth, textTool, type TextField } from './text-tool';
+import { cancelTextEdit, convertToCurves, editedItem, refreshPreview, setTextRows, setTextWidth, textTool, usingRows, type TextField } from './text-tool';
+import { TextRowsForm } from './TextRowsForm';
 
 /** A command as a labelled button; disabled when the command cannot run. */
 export function CmdButton({ id, primary, testId, label }: { id: string; primary?: boolean; testId?: string; label?: Key }) {
@@ -31,10 +30,10 @@ export function CmdButton({ id, primary, testId, label }: { id: string; primary?
 const FIELD_ID: Record<TextField, string> = { text: 'tt-text', font: 'tt-font', glyph: 'tt-glyph', height: 'tt-height', align: 'tt-align-center', spacing: 'tt-linegap' };
 
 /**
- * The Text tool's panel: everything a normal Khmer lettering job needs, in order, with the result live on the canvas.
+ * One text: everything a normal Khmer lettering job needs, in order, with the result live on the canvas.
  * Type → font → reference letter and height → Convert to curves. Letter spacing and joining are under Advanced.
  */
-export function TextToolPanel() {
+function OneTextForm() {
   const { t } = useT();
   const s = useStore(textStore, x => x);
   const tool = useStore(textTool, x => x);
@@ -62,10 +61,10 @@ export function TextToolPanel() {
   const fontStyle = useTextFontStyle();
   const L = useLength();
   const err = tool.error ?? (s.error && s.error.startsWith('font') ? s.error : null);
-  const editing = tool.editing && findTop(currentDoc(), tool.editing) ? tool.editing : null;
+  const editing = editedItem(tool);
 
   return (
-    <div className="props-body tt-panel" data-testid="text-tool-panel">
+    <>
       <p className="hint">{t(editing ? 'tt.editingHint' : 'tt.panelHint')}</p>
       <div className="field wide">
         <label htmlFor="tt-text">{t('tt.text')}</label>
@@ -135,6 +134,30 @@ export function TextToolPanel() {
         </button>
         {editing && <button type="button" className="btn block" onClick={() => { cancelTextEdit(); designStore.patch({ tool: 'pick' }); }} data-testid="tt-cancel-edit">{t('tt.cancelEdit')}</button>}
       </div>
+    </>
+  );
+}
+
+/** The Text tool's panel: one text, or several kinds of text in rows. Changing existing curves needs no such choice. */
+export function TextToolPanel() {
+  const { t } = useT();
+  const rows = useStore(textTool, usingRows), editing = useStore(textTool, s => !!editedItem(s));
+  return (
+    <div className="props-body tt-panel" data-testid="text-tool-panel">
+      {!editing && (
+        <div className="field wide">
+          <span className="label-row"><span id="tt-mode-label">{t('tt.mode')}</span></span>
+          <div className="segmented" role="radiogroup" aria-labelledby="tt-mode-label">
+            {[false, true].map(many => (
+              <label key={String(many)} className={rows === many ? 'on' : ''}>
+                <input type="radio" name="tt-mode" checked={rows === many} onChange={() => setTextRows(many)} data-testid={many ? 'tt-mode-many' : 'tt-mode-one'} />
+                <span>{t(many ? 'tt.mode.many' : 'tt.mode.one')}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {rows ? <TextRowsForm /> : <OneTextForm />}
     </div>
   );
 }

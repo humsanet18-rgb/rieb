@@ -17,6 +17,8 @@ async function start(page: Page) {
 
 test('buttons and labels use Khmer OS Content for Khmer text', async ({ page }) => {
   await page.goto('/');
+  // The page has no buttons until the app has drawn.
+  await expect(page.getByTestId('app')).toBeVisible();
   const r = await page.evaluate(async () => {
     await document.fonts.load('16px "Khmer OS Content"', 'កខគ');
     return {

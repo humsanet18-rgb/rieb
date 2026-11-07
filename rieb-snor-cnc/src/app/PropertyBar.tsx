@@ -11,7 +11,8 @@ import { useCommandStates } from '../features/design/MenuBar';
 import { pickedNodes, nodeItem } from '../features/design/node-tool';
 import { openPanel } from '../features/design/panels';
 import { SHAPE_OPTIONS, TOOL_DEFS, TOOL_HINTS } from '../features/design/Toolbars';
-import { textTool } from '../features/design/text-tool';
+import { textTool, usingRows } from '../features/design/text-tool';
+import { batchStore, rowsReady } from '../features/text/batch-store';
 import { textProblems, textStore } from '../features/text/text-store';
 import { selectAllOnSheet } from '../features/preview/select';
 import { fitSheet, sheetView, zoomSheet } from '../features/preview/sheet-view';
@@ -97,17 +98,21 @@ function SelectionBar() {
 function TextBar() {
   const { t } = useT();
   const L = useLength();
-  const r = useStore(textTool, s => s.preview?.result ?? null);
+  const rows = useStore(textTool, usingRows);
+  const r = useStore(textTool, s => (usingRows(s) ? null : s.preview?.result ?? null));
   const editing = useStore(textTool, s => !!s.editing);
   // Convert to curves is enabled by the text's own state.
   useStore(textStore, s => { const p = textProblems(s); return !p.text && !p.settings; });
+  useStore(batchStore, () => rowsReady());
+  useStore(textStore, () => rowsReady());
   return (
     <>
       <Lead icon="text" text={t(editing ? 'cmd.editText' : 'tt.tool')} />
       {r ? <span className="pb-chip static" data-testid="pb-text-size"><span>{t('pb.text.size')}</span><b>{L.fmt(r.width)} × {L.show(r.height)}</b></span>
         : <span className="pb-hint">{t('pb.text.place')}</span>}
       <Sep />
-      <Cmd id="window.fonts" />
+      {/* Each row's font comes from its style, so there is no one font to choose here. */}
+      {!rows && <Cmd id="window.fonts" />}
       <Cmd id="text.convert" text primary />
     </>
   );

@@ -1,17 +1,20 @@
 import { tr } from '../../app/i18n';
+import { bboxOf } from '../../engines/geometry-engine/geometry';
 import { buildParts } from '../../engines/geometry-engine/parts';
 import type { OutlineResult } from '../../engines/text-engine/outline';
 import { findTop, pathItem, toPolygons, transformItem, translate, updateItems } from '../../engines/vector-engine/document';
 import { DEFAULT_STYLE, type PathItem, type Subpath, type TextSource } from '../../engines/vector-engine/types';
-import { isCurrent, sessionToken } from '../../stores/project-store';
+import { flushSave, isCurrent, sessionToken } from '../../stores/project-store';
 import { Store } from '../../stores/store';
 import { go, showPanel, toast, uiStore } from '../../stores/ui-store';
 import type { Point, Polygon } from '../../types/geometry';
+import { batchStore, canAddAll, convertAll, glyphOf, resetBatch, ROW_GAP_MM, rowInput, rowsReady, typedViews, type RowView } from '../text/batch-store';
 import { glyphPolygons, shapeOutlines, textToRings } from '../text/convert';
 import { canOutline } from '../text/outline-fonts';
+import type { TextAlign } from '../text/presets';
 import { TextRenderError, type TextRenderCode } from '../text/render';
 import { editText, fontOf, inputKey, MAX_HEIGHT, MIN_HEIGHT, textProblems, textStore, type TextDraft } from '../text/text-store';
-import { addItem, currentDoc, editDoc } from './actions';
+import { addItem, addToPage, currentDoc, editDoc } from './actions';
 import { designStore } from './design-store';
 
 /** A field of the Text tool's panel, for the toolbox buttons that jump straight to one. */
@@ -30,9 +33,33 @@ export interface TextToolState {
   editing: string | null;
   focus: { field: TextField; n: number } | null;
   busy: boolean;
+  /** Several kinds of text in rows, rather than one text. A preference, kept on this device; the rows themselves never are. */
+  many: boolean;
+  /** Each row's shaped outlines, by row id, drawn live on the canvas; null when the row could not be shaped. */
+  rowPreviews: Record<string, { key: string; result: OutlineResult | null }>;
 }
 
-export const textTool = new Store<TextToolState>({ at: [20, 20], preview: null, status: 'idle', error: null, detail: '', editing: null, focus: null, busy: false });
+const ROWS_PREF = 'rieb-snor.text-tool-rows';
+
+function readRowsPref(): boolean {
+  try { return localStorage.getItem(ROWS_PREF) === '1'; } catch { return false; }
+}
+
+export const textTool = new Store<TextToolState>({
+  at: [20, 20], preview: null, status: 'idle', error: null, detail: '', editing: null, focus: null, busy: false, many: readRowsPref(), rowPreviews: {}
+});
+
+/** The text curves being changed, if they are still on the page. */
+export const editedItem = (s: TextToolState): string | null => (s.editing && findTop(currentDoc(), s.editing) ? s.editing : null);
+
+/** Text curves being changed are one text, so they always use the one-text form. */
+export const usingRows = (s: TextToolState): boolean => s.many && !editedItem(s);
+
+export function setTextRows(many: boolean): void {
+  // A field asked for earlier must not take the focus away from the choice just made.
+  textTool.patch({ many, focus: null });
+  try { localStorage.setItem(ROWS_PREF, many ? '1' : '0'); } catch { /* only a convenience */ }
+}
 
 /** Opens the Text tool, optionally with one field focused. */
 export function startTextTool(field?: TextField): void {
@@ -91,6 +118,8 @@ const convertInput = (s: TextDraft, font: NonNullable<ReturnType<typeof fontOf>>
   text: s.text, font, refGlyph: s.refGlyph.trim(), refHeight: s.refHeight, align: s.align, lineGap: s.lineGap, tracking: s.tracking
 });
 
+const textName = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 40);
+
 const nodesOf = (polys: Polygon[]): Subpath[] => polys.map(p => ({ closed: true, nodes: p.map(q => ({ p: q as Point })) }));
 
 /** Pieces and holes the curves will cut as, the way nesting will read them. */
@@ -124,10 +153,9 @@ export async function convertToCurves(): Promise<boolean> {
     // Shaping is asynchronous: text typed for one document never lands in another opened meanwhile.
     if (!isCurrent(token)) return false;
     const source: TextSource = { text: s.text, font: font.id, refGlyph: s.refGlyph.trim(), refHeight: s.refHeight, align: s.align, lineGap: s.lineGap, tracking: s.tracking, joined: s.join || !outline };
-    const name = s.text.replace(/\s+/g, ' ').trim().slice(0, 40);
-    const base: PathItem = { ...pathItem('text', name, subpaths, DEFAULT_STYLE), ...(nonzero ? { fillRule: 'nonzero' as const } : {}), text: source };
+    const base: PathItem = { ...pathItem('text', textName(s.text), subpaths, DEFAULT_STYLE), ...(nonzero ? { fillRule: 'nonzero' as const } : {}), text: source };
     const item = transformItem(base, translate(tool.at[0], tool.at[1])) as PathItem;
-    const editing = tool.editing && findTop(currentDoc(), tool.editing) ? tool.editing : null;
+    const editing = editedItem(tool);
     if (editing) {
       const placed = { ...item, id: editing };
       editDoc(d => updateItems(d, [editing], () => placed));
@@ -143,6 +171,68 @@ export async function convertToCurves(): Promise<boolean> {
     return false;
   }
 }
+
+/* ---------- several kinds of text, in rows ---------- */
+
+/** Where rows land: down the page from `at`, each aligned within the widest row, so they read as one job. */
+export function stackOnPage(at: Point, rows: { w: number; h: number; align: TextAlign }[]): Point[] {
+  const widest = Math.max(0, ...rows.map(r => r.w));
+  let y = at[1];
+  return rows.map(r => {
+    const x = at[0] + (r.align === 'left' ? 0 : r.align === 'right' ? widest - r.w : (widest - r.w) / 2);
+    const top = y;
+    y += r.h + ROW_GAP_MM;
+    return [x, top];
+  });
+}
+
+let rowTicket = 0;
+/** Shapes the typed rows for the canvas. Rows that have not changed keep their outlines. */
+export async function refreshRowPreviews(): Promise<void> {
+  const me = ++rowTicket, old = textTool.get().rowPreviews, next: TextToolState['rowPreviews'] = {};
+  for (const v of typedViews(batchStore.get(), textStore.get().fonts)) {
+    if (!v.key || !v.font || !v.preset || !canOutline(v.font)) continue;
+    if (old[v.row.id]?.key === v.key) { next[v.row.id] = old[v.row.id]; continue; }
+    // Converting says what is wrong with a row that cannot be shaped.
+    try { next[v.row.id] = { key: v.key, result: await shapeOutlines(rowInput(v.row, v.preset, v.font)) }; }
+    catch { next[v.row.id] = { key: v.key, result: null }; }
+    if (me !== rowTicket) return;
+  }
+  textTool.patch({ rowPreviews: next });
+}
+
+function rowItem(v: RowView, shift: Point): PathItem {
+  const { row, result } = v, preset = v.preset!;
+  const source: TextSource = { text: row.text, font: v.font!.id, refGlyph: glyphOf(preset), refHeight: preset.refHeight, align: preset.align, lineGap: preset.lineGap, tracking: 0, joined: true };
+  const base: PathItem = { ...pathItem('text', textName(row.text), nodesOf(result!.render.rings), DEFAULT_STYLE), text: source };
+  return transformItem(base, translate(shift[0], shift[1])) as PathItem;
+}
+
+/**
+ * Every typed row becomes text curves on the page, stacked from where the text was placed, in one undo step. All or
+ * nothing: if a row fails, is stopped or changes while converting, nothing lands and the rows stay to be fixed.
+ */
+export async function convertRowsToCurves(): Promise<boolean> {
+  if (batchStore.get().busy || !rowsReady()) return false;
+  await convertAll();
+  const s = batchStore.get(), views = typedViews(s, textStore.get().fonts);
+  if (s.busy || !canAddAll(views)) return false;
+  const boxes = views.map(v => bboxOf(v.result!.render.rings.flat()));
+  const places = stackOnPage(textTool.get().at, views.map((v, i) => ({ w: boxes[i].x1 - boxes[i].x0, h: boxes[i].y1 - boxes[i].y0, align: v.preset!.align })));
+  addToPage(views.map((v, i) => rowItem(v, [places[i][0] - boxes[i].x0, places[i][1] - boxes[i].y0])));
+  const pieces = views.reduce((n, v) => n + v.result!.built.parts.length, 0);
+  const holes = views.reduce((n, v) => n + v.result!.built.parts.reduce((m, p) => m + p.holes.length, 0), 0);
+  // The rows are cleared next, so the outlines are written now rather than after the typing delay.
+  void flushSave();
+  resetBatch();
+  textTool.patch({ rowPreviews: {} });
+  designStore.patch({ tool: 'pick' });
+  toast(views.length === 1 ? tr('tt.converted', { pieces, holes }) : tr('tt.rows.converted', { n: views.length, pieces, holes }));
+  return true;
+}
+
+/** The Text tool's Convert to curves, for whichever form is showing. */
+export const convertTextTool = (): Promise<boolean> => (usingRows(textTool.get()) ? convertRowsToCurves() : convertToCurves());
 
 /** Opens text curves made by the Text tool with the text and settings they were made from. */
 export function editTextItem(id: string): void {
