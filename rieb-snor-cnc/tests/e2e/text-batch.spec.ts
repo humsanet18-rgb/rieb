@@ -108,7 +108,11 @@ test('after a reload the window opens empty, and nothing typed is left in storag
   await typeRows(page, [['ពាក្យសម្ងាត់', 'small'], ['ពាក្យទីពីរ', 'subtitle']]);
   await convert(page);
 
+  // Rows are never stored, so the browser asks before the page is left with typed rows. Leaving anyway drops them.
+  let asked = '';
+  page.once('dialog', d => { asked = d.type(); void d.accept(); });
   await page.reload();
+  expect(asked).toBe('beforeunload');
   await expect(page.getByTestId('app')).toBeVisible();
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(stored).not.toContain('សម្ងាត់');
@@ -298,15 +302,18 @@ test('a style whose font is gone warns, blocks only its rows, and is never drawn
   await expect(page.getByTestId('text-add-blocked')).toBeVisible();
   await expect(page.getByTestId('text-add-all')).toBeDisabled();
 
-  // A new upload after the reload does not revive the old style: it is a different font with a different id.
+  // The same file uploaded again after the reload is the same font, with the same id, so the style finds it again.
   await page.getByTestId('text-step-1').locator('.step-head').click();
   // The styles list folds away with step 1, so it is opened again.
   await page.getByTestId('presets-toggle').click();
   await page.getByTestId('preset-edit-0').click();
   await page.getByTestId('preset-font-input-0').setInputFiles(fontFile);
   await expect(page.getByTestId('preset-font-0').locator('option:checked')).toHaveText('RiebCNC-Khmer-Regular');
-  expect(await page.getByTestId('preset-font-0').inputValue()).not.toBe(id);
-  await expect(page.getByTestId('preset-missing-2')).toBeVisible();
+  expect(await page.getByTestId('preset-font-0').inputValue()).toBe(id);
+  await expect(page.getByTestId('preset-missing-2')).toHaveCount(0);
+  await expect(page.getByTestId('preset-2')).not.toContainText('Font not found');
+  // Listed once, however many times the file is chosen.
+  await expect(page.getByTestId('preset-font-0').locator(`option[value="${id}"]`)).toHaveCount(1);
 });
 
 for (const lang of ['en', 'km'] as const) {

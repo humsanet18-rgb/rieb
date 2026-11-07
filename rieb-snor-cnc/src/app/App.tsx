@@ -13,6 +13,7 @@ import { selectAllOnSheet } from '../features/preview/select';
 import { SheetCanvas } from '../features/preview/SheetCanvas';
 import { QuickJob } from '../features/quick/QuickJob';
 import { ShopScreen } from '../features/shop/ShopScreen';
+import { hasTypedRows } from '../features/text/batch-store';
 import { activeLayout, activeProfile, keepMineAsCopy, projectStore, reloadStored, setLayout } from '../stores/project-store';
 import { useStore } from '../stores/store';
 import { uiStore, viewOf, type View } from '../stores/ui-store';
@@ -67,8 +68,9 @@ function onKey(e: KeyboardEvent) {
 }
 
 /** Unsaved work or a running job gets the browser's leave-page warning. */
+/** The browser asks before leaving while a save, a job, or typed text rows (which are never stored) would be lost. */
 function onLeave(e: BeforeUnloadEvent) {
-  if (projectStore.get().saveState !== 'saved' || uiStore.get().job) e.preventDefault();
+  if (projectStore.get().saveState !== 'saved' || uiStore.get().job || hasTypedRows()) e.preventDefault();
 }
 
 /** Shown when another tab saved this document after this tab last read it; nothing was overwritten. */

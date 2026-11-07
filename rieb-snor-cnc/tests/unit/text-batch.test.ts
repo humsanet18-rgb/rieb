@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConvertInput } from '../../src/features/text/convert';
 import type { Polygon } from '../../src/types/geometry';
 
@@ -49,7 +49,7 @@ const { createProject, freshDocument } = await import('../../src/app/actions');
 const { installSession } = await import('../../src/app/session');
 const { newProject } = await import('../../src/features/nesting/model');
 const batch = await import('../../src/features/text/batch-store');
-const { addAllToProject, addPreset, addRow, batchStage, batchStore, canAddAll, convertAll, deletePreset, editPreset, editRow, hasUnaddedResults, movePreset, newJob, removeRow, resetBatch, stopConversion, typedViews, viewRow } = batch;
+const { addAllToProject, addPreset, addRow, batchStage, batchStore, canAddAll, convertAll, deletePreset, editPreset, editRow, hasTypedRows, hasUnaddedResults, movePreset, newJob, removeRow, resetBatch, stopConversion, typedViews, viewRow } = batch;
 const { defaultPresets, MAX_PRESETS, parsePresets } = await import('../../src/features/text/presets');
 const { BUNDLED_FONTS, TextRenderError } = await import('../../src/features/text/render');
 const { editText, textStore } = await import('../../src/features/text/text-store');
@@ -195,15 +195,53 @@ describe('the old saved draft', () => {
 });
 
 describe('uploaded fonts', () => {
-  it('never get the id of a font from an earlier session, so a saved style cannot silently change font', async () => {
+  const fontFile = (name: string, fill: number) =>
+    ({ name, size: 10, arrayBuffer: async () => new Uint8Array(10).fill(fill).buffer }) as unknown as File;
+  const session = async () => { vi.resetModules(); return import('../../src/features/text/render'); };
+  beforeEach(() => {
     vi.stubGlobal('FontFace', class { load() { return Promise.resolve(); } });
     Object.defineProperty(document, 'fonts', { configurable: true, value: { add: () => undefined } });
-    const file = { name: 'shop.ttf', size: 10, arrayBuffer: async () => new ArrayBuffer(10) } as unknown as File;
-    const session = async () => { vi.resetModules(); return (await import('../../src/features/text/render')).loadFontFile(file); };
-    const first = await session(), second = await session();
-    expect(first.id).toMatch(/^file-/);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('take their id from the file, so the same file after a reload finds its saved styles again', async () => {
+    const first = await (await session()).loadFontFile(fontFile('shop.ttf', 1));
+    const again = await (await session()).loadFontFile(fontFile('shop copy.ttf', 1));
+    expect(first.id).toMatch(/^file-[0-9a-f]{24}$/);
+    expect(again.id).toBe(first.id);
+  });
+
+  it('never give a different file the id of a font from an earlier session, so a saved style cannot silently change font', async () => {
+    const first = await (await session()).loadFontFile(fontFile('shop.ttf', 1));
+    const other = await (await session()).loadFontFile(fontFile('shop.ttf', 2));
+    expect(other.id).not.toBe(first.id);
+  });
+
+  it('are listed once when the same file is chosen twice in one session', async () => {
+    const render = await session();
+    const a = await render.loadFontFile(fontFile('shop.ttf', 3)), b = await render.loadFontFile(fontFile('shop.ttf', 3));
+    expect(b).toBe(a);
+    expect(render.uploadedBytes.get(a.id)).toBeDefined();
+  });
+
+  it('get an id for this session only where the browser cannot hash a file', async () => {
+    vi.stubGlobal('crypto', {});
+    const first = await (await session()).loadFontFile(fontFile('shop.ttf', 4));
+    const second = await (await session()).loadFontFile(fontFile('shop.ttf', 4));
+    expect(first.id).toMatch(/^file-[0-9a-z]+-1$/);
     expect(second.id).not.toBe(first.id);
-    vi.unstubAllGlobals();
+  });
+});
+
+describe('leaving the page', () => {
+  it('counts typed rows only, and no row once the job is cleared', () => {
+    expect(hasTypedRows()).toBe(false);
+    type('   ');
+    expect(hasTypedRows()).toBe(false);
+    type('ជួរមួយ');
+    expect(hasTypedRows()).toBe(true);
+    resetBatch();
+    expect(hasTypedRows()).toBe(false);
   });
 });
 

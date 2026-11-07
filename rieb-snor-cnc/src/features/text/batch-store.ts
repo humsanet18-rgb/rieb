@@ -117,6 +117,9 @@ export function batchStage(views: RowView[]): BatchStage {
 /** Converted outlines not added yet are the one thing closing the window would lose. */
 export const hasUnaddedResults = (): boolean => currentViews().some(v => v.result);
 
+/** Rows are never stored, so leaving the page would lose anything typed in them. Rows clear once they are converted. */
+export const hasTypedRows = (): boolean => batchStore.get().rows.some(r => r.text.trim() !== '');
+
 /* ---------- rows ---------- */
 
 const SEEDED_ROWS = 4;

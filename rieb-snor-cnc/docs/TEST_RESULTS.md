@@ -2,6 +2,21 @@
 
 Run on 2026-11-01 on Windows 11 with Node 24.13, against the production build, with the Content Security Policy and service worker active. The first section is for the local build. The live checks of 2026-11-02 follow it.
 
+## 2026-11-07, afternoon: leaving with typed rows, and uploaded fonts after a reload
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Type check, strict | `npx tsc --noEmit -p .` | No errors |
+| Lint | `npm run lint` | No errors |
+| Production build | `npm run build` | Succeeds. The main chunk is over 900 kB, as before this change |
+| Unit and integration | `npx vitest run` | 359 passed, 22 files |
+| Browser, Chromium, every spec but the screenshot group | `npx playwright test --project=chromium --grep-invert "screenshots"` | 122 passed, run in three parts |
+| Browser, WebKit, the two changed specs | `npx playwright test --project=webkit tests/e2e/text-batch.spec.ts tests/e2e/text-tool-rows.spec.ts` | 11 passed |
+
+- **Leaving with typed rows:** the browser now asks before a reload or a closed tab drops rows with text in them. The reload test checks that the question is asked, then leaves anyway and finds the rows gone.
+- **Uploaded fonts:** an uploaded font's id now comes from a SHA-256 fingerprint of the file. The same file uploaded after a reload finds the styles saved with it, and is listed once however often it is chosen. A different file still never gets the old id. The e2e test that expected a re-upload to stay missing now expects the style to find the font again.
+- The 3 screenshot tests were left out so the images in `docs/screenshots/` were not regenerated. Firefox was not run. The 3 known WebKit failures were not re-checked.
+
 ## 2026-11-07: one frame for the whole app
 
 | Check | Command | Result |

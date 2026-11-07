@@ -56,27 +56,46 @@ export function findSystemFonts(): FontChoice[] {
 }
 
 let uploads = 0;
-/**
- * Part of an uploaded font's id. Styles are saved with their font's id and uploads last one session, so a counter alone
- * would hand a new file the id of an old one, and a saved style would silently change font after a reload.
- */
+/** Used only where the browser cannot hash a file, so that a counter alone never repeats an id from an earlier session. */
 const SESSION = Math.random().toString(36).slice(2, 8);
+
+/**
+ * An uploaded font's id comes from the file's contents. Styles are saved with their font's id and uploads last one
+ * session, so after a reload the same file uploaded again finds its styles, and a different file can never take over
+ * a style's font. A browser without Web Crypto (a page served over plain http) gets an id for this session only.
+ */
+async function uploadId(bytes: ArrayBuffer): Promise<string> {
+  try {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return `file-${[...digest.subarray(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('')}`;
+  } catch {
+    return `file-${SESSION}-${uploads + 1}`;
+  }
+}
+
 /** Uploaded TrueType and OpenType files, by font id, for the outline engine. Kept for this session only. */
 export const uploadedBytes = new Map<string, ArrayBuffer>();
+/** Fonts already loaded from a file this session, by id: the same file again is the same font, not a second copy. */
+const uploadedFonts = new Map<string, FontChoice>();
 
 /** Loads a font file for this session only; it is never uploaded anywhere. */
 export async function loadFontFile(file: File): Promise<FontChoice> {
   if (!/\.(ttf|otf|woff2?)$/i.test(file.name)) throw new TextRenderError('font-type');
   if (file.size > 30e6) throw new TextRenderError('font-size');
-  const family = `RiebSnor Upload ${++uploads}`;
   const bytes = await file.arrayBuffer();
-  const face = new FontFace(family, bytes);
-  try { await face.load(); } catch { throw new TextRenderError('font-bad'); }
-  document.fonts.add(face);
-  const id = `file-${SESSION}-${uploads}`;
+  const id = await uploadId(bytes);
+  let font = uploadedFonts.get(id);
+  if (!font) {
+    const family = `RiebSnor Upload ${++uploads}`;
+    const face = new FontFace(family, bytes);
+    try { await face.load(); } catch { throw new TextRenderError('font-bad'); }
+    document.fonts.add(face);
+    font = { id, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file' };
+    uploadedFonts.set(id, font);
+  }
   // WOFF and WOFF2 are compressed; only plain TrueType and OpenType can be read for outlines.
   if (/\.(ttf|otf)$/i.test(file.name)) uploadedBytes.set(id, bytes);
-  return { id, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file' };
+  return font;
 }
 
 const fileBytes = new Map<string, Promise<ArrayBuffer>>();

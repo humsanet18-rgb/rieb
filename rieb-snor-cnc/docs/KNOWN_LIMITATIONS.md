@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | Real Mach3 and a real machine | **Never run.** TAP files were compared with FCNC output and parsed by the app's own checker. Nothing has moved a machine. | Load a file in Mach3, dry-run with the wire cold, then cut a scrap test |
 | Firefox | **Not run.** Windows refused to start the Playwright Firefox build on the test computer (`spawn UNKNOWN`). That block was left in place. | Run `npm run test:e2e:firefox` on another computer |
+| Safari (WebKit) | **3 tests fail, cause unknown:** *restores the project after a reload*, *every enabled menu command runs* and *machine window: guarded Escape*. They pass in Chromium. WebKit was last run on 2026-11-04, not for the 2026-11-07 round. See [TEST_RESULTS.md](TEST_RESULTS.md). | Use Chrome or Edge. Before relying on Safari, check reload, the menus and Escape in the Machine window by hand |
 | Real iPad or Android tablet | Not run. Tablet width was checked in desktop browsers. Pinch zoom is written but has no automated test, and manual dragging was only tested with a mouse. | Try it on a real tablet |
 | Real public hosting | Live on Vercel, which sends the headers, and on GitHub Pages, which does not. Automated tests run on the local preview server. | Use the Vercel address, as in [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Files from other software | SVGs were tested from CorelDRAW and hand-written cases. Illustrator and Inkscape exports were not tried. | Check the import report on the first few files |
@@ -60,13 +61,29 @@
 - Khmer OS Content has one weight, so Khmer headings are not bold. Size and colour mark them instead.
 - Joining uses a Clipper union with a 0.002 mm clean-up. Separate keeps each outer outline with its own holes. It does not break a letter into strokes.
 
+### Rows and saved styles
+
+- Rows are kept in memory only. They are never saved, and they clear on **New job**, on a new or opened document, and after converting or **Add all**.
+  - Closing the Khmer text window asks first when converted rows have not been added.
+  - Reloading the page or closing the tab while a row has text in it makes the browser ask first. Leaving anyway loses the rows.
+- A row holds up to 300 characters. A row height outside 5–1000 mm is not taken, and the row keeps the height it had.
+- There are at most six saved styles. They are kept in this browser only. Project files and backups do not carry them, so another computer, another browser or cleared browser data starts again with the three default styles.
+- A style has a font, a reference letter of 1 to 4 characters, a height, an alignment and a line gap. It has no letter spacing. Rows always convert with spacing 0 and joined outlines.
+  - For other spacing or separate letters, use the one-text form. Text curves made by **Several kinds** on the page can be opened with **Edit text** afterwards and changed there.
+  - Rows added from the Khmer text window go straight into the project's designs, which cannot be opened as text again.
+- When a style or row uses a font that is not available, its rows are blocked. Another font is never put in its place.
+- An uploaded font lasts for one session. After a reload, a style that used it shows the font as missing until the same file is uploaded again, and then the style finds it. A different file never takes its place.
+  - On a page served over plain `http` (not `localhost`), the browser cannot fingerprint the file. There, choose the font in the style again after uploading it.
+- Adding is all or nothing. **Add all** waits until every typed row has a valid result, so one bad row holds back the whole batch.
+  - In the Text tool, **Convert to curves** with several rows is all or nothing too. If one row fails, is stopped or is changed while converting, nothing lands on the page, and the rows stay to be fixed.
+
 ## Project storage
 
 - Projects are stored in this browser on this device. Clearing browser data deletes them, and a private window may not keep them. Export a backup.
 - A project stores imported geometry, not the original SVG file.
 - Machine profiles are stored per browser. A backup carries only the profile the project uses.
-- Undo covers project changes in the current session only, up to 40 steps. It is not saved.
-- Only one tab should edit a project at a time; the last save wins.
+- Undo covers project changes in the current session only, up to 40 steps. It is not saved. Opening or starting another document clears it. **Save As** moves it to the new copy.
+- Two tabs on one document do not overwrite each other. The second tab to save is refused and shows **This document was changed in another tab**, with **Keep mine as a copy** or **Open the other version**. A tab does not see the other tab's changes until then, so keep one tab per document.
 
 ## Shop records
 
@@ -91,8 +108,13 @@
 
 ## Design tools added in November 2026
 
-- **No node editing.** Points on a curve cannot be dragged one by one yet. Reshape with Join, Separate, Clean, the property-bar sizes and the shape tools. No menu claims otherwise.
+- **Shape tool (F10)** edits the nodes of one curve. It works only when that curve is the one selected object, and is not locked, hidden or on a locked layer. A curve inside a group cannot be edited: ungroup it first (Ctrl+U).
+  - Nodes can be moved, nudged, added and deleted, and segments made straight or curved. There are no smooth or symmetrical nodes. A handle moves on its own, so dragging one handle of a smooth node makes a corner.
+  - Nodes cannot be broken apart or joined, and an open line cannot be closed.
+  - The first change turns a shape or text curves into plain curves. A rectangle with a moved corner is no longer a rectangle, and **Edit text** is no longer offered.
+  - Deleting nodes until a closed outline has two left turns it into an open line, which **Check before cutting** reports.
 - **No ruler guides.** Guides cannot be dragged out of the rulers.
+- **Snapping** is to the grid only, not to other objects, their nodes or the page edges.
 - **Arrange letters** moves top-level objects. A vowel or subscript that is a separate object moves on its own, so group a letter's parts first (Ctrl+G). Text converted in one go is one object and moves as one.
 - **Units** cover design, text and page sizes. Production screens (sheet, nesting, toolpath, G-code, machine) stay in mm, as the TAP file is.
 - **Check before cutting** checks the drawing only: open lines, specks under 0.5 mm², repeated outlines, and separate objects that overlap. It does not know the wire, kerf or machine limits; those are checked in the toolpath and G-code steps. On objects with millions of edge pairs, the overlap test checks corners only, so two shapes that cross without either holding a corner of the other can be missed.

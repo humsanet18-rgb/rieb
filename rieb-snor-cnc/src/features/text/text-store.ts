@@ -135,7 +135,9 @@ export function removeFont(id: string): void {
 export async function loadFont(file: File): Promise<FontChoice | null> {
   try {
     const font = await loadFontFile(file);
-    textStore.patch({ fonts: [...textStore.get().fonts, font], error: null });
+    // The same file a second time is the font already listed.
+    const fonts = textStore.get().fonts;
+    textStore.patch({ fonts: fonts.some(f => f.id === font.id) ? fonts : [...fonts, font], error: null });
     return font;
   } catch (e) {
     textStore.patch({ error: e instanceof TextRenderError ? e.code : 'font-bad' });
