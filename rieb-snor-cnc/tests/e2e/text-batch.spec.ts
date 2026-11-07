@@ -300,6 +300,8 @@ test('a style whose font is gone warns, blocks only its rows, and is never drawn
 
   // A new upload after the reload does not revive the old style: it is a different font with a different id.
   await page.getByTestId('text-step-1').locator('.step-head').click();
+  // The styles list folds away with step 1, so it is opened again.
+  await page.getByTestId('presets-toggle').click();
   await page.getByTestId('preset-edit-0').click();
   await page.getByTestId('preset-font-input-0').setInputFiles(fontFile);
   await expect(page.getByTestId('preset-font-0').locator('option:checked')).toHaveText('RiebCNC-Khmer-Regular');
