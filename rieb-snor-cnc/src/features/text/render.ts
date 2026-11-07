@@ -56,6 +56,11 @@ export function findSystemFonts(): FontChoice[] {
 }
 
 let uploads = 0;
+/**
+ * Part of an uploaded font's id. Styles are saved with their font's id and uploads last one session, so a counter alone
+ * would hand a new file the id of an old one, and a saved style would silently change font after a reload.
+ */
+const SESSION = Math.random().toString(36).slice(2, 8);
 /** Uploaded TrueType and OpenType files, by font id, for the outline engine. Kept for this session only. */
 export const uploadedBytes = new Map<string, ArrayBuffer>();
 
@@ -68,7 +73,7 @@ export async function loadFontFile(file: File): Promise<FontChoice> {
   const face = new FontFace(family, bytes);
   try { await face.load(); } catch { throw new TextRenderError('font-bad'); }
   document.fonts.add(face);
-  const id = `file-${uploads}`;
+  const id = `file-${SESSION}-${uploads}`;
   // WOFF and WOFF2 are compressed; only plain TrueType and OpenType can be read for outlines.
   if (/\.(ttf|otf)$/i.test(file.name)) uploadedBytes.set(id, bytes);
   return { id, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file' };

@@ -1,15 +1,16 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { LengthField } from '../../app/units';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLength } from '../../app/units';
 import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
-import { SelectField, Stat } from '../../components/ui';
+import { Stat } from '../../components/ui';
 import { useStore } from '../../stores/store';
 import {
-  acceptOutlines, addFontFile, addToProject, confirmPreview, convertText, downloadTextSvg, editText, inputKey, MAX_CHARS, MAX_HEIGHT, measureRatio,
-  MIN_HEIGHT, restartText, scanFonts, textProblems, textStore
-} from './text-store';
-import { FontPicker, LocalFontsButton, useTextFontStyle } from './FontPicker';
-import { canOutline } from './outline-fonts';
+  addAllToProject, addRow, batchStage, batchStore, canAddAll, canConvert, convertAll, downloadAllSvg, downloadRowSvg, editRow, glyphOf, measureRatios,
+  ratioKey, removeRow, typedViews, viewRow, type RowError, type RowResult, type RowView
+} from './batch-store';
+import { useFontStyle } from './FontPicker';
+import { PresetManager } from './PresetManager';
+import { MAX_CHARS, scanFonts, textStore } from './text-store';
 
 type StepState = 'done' | 'current' | 'waiting';
 
@@ -33,141 +34,198 @@ function Step({ n, state, open, onToggle, needs, children, summary }: {
   );
 }
 
+const useErrorText = () => {
+  const { t } = useT();
+  return (e: RowError) => (e.code === 'missing' ? t('text.err.missing', { chars: e.detail }) : t(`text.err.${e.code}` as Key));
+};
+
+/** Why a row cannot be converted or added as it stands, if anything. */
+function RowNotices({ v }: { v: RowView }) {
+  const { t } = useT();
+  const errorText = useErrorText();
+  const ratio = useStore(batchStore, s => (v.font && v.preset ? s.ratios[ratioKey(v.font.id, glyphOf(v.preset))] : undefined));
+  const typed = v.row.text.trim().length > 0;
+  return (
+    <>
+      {v.problem === 'long' && <p className="notice bad">{t('text.tooLong', { max: MAX_CHARS })}</p>}
+      {v.problem === 'preset' && <p className="notice bad" role="alert">{t('text.row.noStyle')}</p>}
+      {v.problem === 'font' && v.preset && <p className="notice bad" role="alert" data-testid="row-font-missing">{t('text.preset.fontMissing', { name: v.preset.name })}</p>}
+      {typed && !/[ក-៿᧠-᧿]/.test(v.row.text) && <p className="notice warn">{t('text.noKhmer')}</p>}
+      {typeof ratio === 'string' && !v.error && <p className="notice bad">{t(`text.err.${ratio}` as Key)}</p>}
+      {v.error && <p className="notice bad" role="alert" data-testid="text-error">{errorText(v.error)}</p>}
+    </>
+  );
+}
+
+function RowEditor({ v, i, last, focus, onFocused, onNext }: { v: RowView; i: number; last: boolean; focus: boolean; onFocused: () => void; onNext: () => void }) {
+  const { t } = useT();
+  const presets = useStore(batchStore, s => s.presets);
+  const fonts = useStore(textStore, s => s.fonts);
+  const fontStyle = useFontStyle(v.font);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const { row } = v;
+  const hint = useId();
+  useEffect(() => { if (focus) { box.current?.focus(); onFocused(); } }, [focus, onFocused]);
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // A Khmer keyboard may still be composing; that Enter belongs to it.
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    // A blank last row is already the next row to type in.
+    if (!last || row.text.trim()) onNext();
+  };
+  return (
+    <li className="text-row" data-testid={`text-row-${i}`}>
+      <div className="text-row-head">
+        <label htmlFor={row.id}>{t('text.row', { n: i + 1 })}</label>
+        <small id={hint} className={row.text.length > MAX_CHARS ? 'field-error' : 'hint'}>{t('text.chars', { n: row.text.length, max: MAX_CHARS })}</small>
+      </div>
+      <textarea id={row.id} ref={box} className="khmer-input" style={fontStyle} rows={Math.max(1, row.text.split('\n').length)} value={row.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
+        aria-invalid={v.problem === 'long'} aria-describedby={hint} onChange={e => editRow(row.id, { text: e.target.value })} onKeyDown={onKeyDown}
+        data-autofocus={i === 0 ? true : undefined} data-testid={`text-input-${i}`} />
+      <div className="text-row-tools">
+        <select value={v.preset ? row.presetId : ''} aria-label={t('text.row.style', { n: i + 1 })} onChange={e => editRow(row.id, { presetId: e.target.value })} data-testid={`text-preset-${i}`}>
+          {!v.preset && <option value="" disabled>{t('text.row.pickStyle')}</option>}
+          {presets.map(p => <option key={p.id} value={p.id}>{fonts.some(f => f.id === p.fontId) ? p.name : `⚠ ${p.name}`}</option>)}
+        </select>
+        <button type="button" className="icon-btn" aria-label={t('text.row.delete', { n: i + 1 })} title={t('text.row.delete', { n: i + 1 })} onClick={() => removeRow(row.id)} data-testid={`text-row-delete-${i}`}><Icon name="trash" size={16} /></button>
+      </div>
+      <RowNotices v={v} />
+    </li>
+  );
+}
+
+function ResultDetails({ r, glyph, i }: { r: RowResult; glyph: string; i: number }) {
+  const { t } = useT();
+  const L = useLength();
+  const { summary, render } = r;
+  const res = render.pxPerMm ? (1 / render.pxPerMm).toFixed(2) : '';
+  return (
+    <>
+      <small className="hint">{render.pxPerMm ? t('text.converted', { n: render.rings.length, res }) : t('text.convertedExact', { n: render.rings.length })}</small>
+      <dl className="stats" data-testid={`text-stats-${i}`}>
+        <Stat label={t('text.stat.pieces')} value={summary.pieces} testId={`text-pieces-${i}`} />
+        <Stat label={t('text.stat.holes')} value={summary.holes} />
+        <Stat label={t('text.stat.contours')} value={summary.contours} />
+        <Stat label={t('text.stat.points')} value={summary.points.toLocaleString()} />
+        <Stat label={t('text.stat.size')} value={`${L.fmt(summary.width)} × ${L.show(summary.height)}`} testId={`text-size-${i}`} />
+        <Stat label={t('text.stat.ref', { glyph })} value={L.show(render.refMeasured)} testId={`text-ref-${i}`} />
+        <Stat label={t('text.stat.smallest')} value={L.show(summary.smallest)} />
+      </dl>
+      {render.pxPerMm > 0 && render.pxPerMm < 4 && <p className="notice warn">{t('text.reduced', { res })}</p>}
+      <ul className="notices" data-testid={`text-checks-${i}`}>
+        {summary.checks.length ? summary.checks.map(c => (
+          <li key={c.code} className={'notice ' + (c.severity === 'error' ? 'bad' : c.severity === 'warning' ? 'warn' : 'info')}>
+            {t(`text.check.${c.code}` as Key, { n: c.count, detail: c.detail ?? '' })}
+          </li>
+        )) : <li className="notice ok">{t('text.check.ok')}</li>}
+      </ul>
+    </>
+  );
+}
+
+function ReviewRow({ v, i }: { v: RowView; i: number }) {
+  const { t } = useT();
+  const L = useLength();
+  const fontStyle = useFontStyle(v.font);
+  const { preset, result } = v;
+  return (
+    <li className="review-row" data-testid={`text-review-${i}`} data-ok={!!result}>
+      <div className="review-head">
+        <span className="review-title">
+          <b lang="km" style={fontStyle}>{v.row.text.replace(/\s+/g, ' ').trim()}</b>
+          <small lang="km">{t('text.row', { n: i + 1 })}{preset ? ` · ${preset.name} · ${glyphOf(preset)} = ${L.show(preset.refHeight, 0)}` : ''}</small>
+        </span>
+        {result && (
+          <button type="button" className="icon-btn" aria-label={t('text.svg.row', { n: i + 1 })} title={t('text.svg.row', { n: i + 1 })} onClick={() => downloadRowSvg(v.row.id)} data-testid={`text-row-svg-${i}`}>
+            <Icon name="download" size={16} />
+          </button>
+        )}
+      </div>
+      {result && preset ? <ResultDetails r={result} glyph={glyphOf(preset)} i={i} /> : !v.problem && !v.error && <p className="notice warn">{t('text.row.notConverted')}</p>}
+      {!result && <RowNotices v={v} />}
+    </li>
+  );
+}
+
+function ConvertProgress() {
+  const { t } = useT();
+  const busy = useStore(batchStore, s => s.busy)!;
+  const inner = busy.stage === 'build' ? 0.9 : busy.done / Math.max(1, busy.lines) * 0.9;
+  const percent = Math.round((busy.n - 1 + inner) / busy.total * 100);
+  return (
+    <div className="running" role="status">
+      <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><i style={{ width: `${Math.max(4, percent)}%` }} /></div>
+      <p className="progress-note"><b data-testid="text-progress">{t('text.progress', { n: busy.n, total: busy.total })}</b>
+        {' · '}{busy.stage === 'build' ? t('text.building') : t('text.converting', { n: Math.min(busy.done + 1, busy.lines), total: busy.lines })}</p>
+    </div>
+  );
+}
+
+/** Rows → Convert all → Review and add. The stage beside it shows all the rows as they are typed, then their outlines. */
 export function TextPanel() {
   const { t } = useT();
-  const s = useStore(textStore, x => x);
-  const fontInput = useRef<HTMLInputElement>(null);
+  const s = useStore(batchStore, x => x);
+  const fonts = useStore(textStore, x => x.fonts);
   useEffect(scanFonts, []);
-  useEffect(() => { void measureRatio(); }, [s.fontId, s.refGlyph, s.fonts]);
-  const key = inputKey(s), problems = textProblems(s);
-  const ok1 = !problems.text, ok2 = ok1 && !problems.settings;
-  const ok3 = ok2 && s.previewKey === key, ok4 = ok3 && s.result?.key === key, ok5 = ok4 && s.acceptedKey === key;
-  const done = [ok1, ok2, ok3, ok4, ok5, s.addedKey === key && ok5];
-  const current = done.findIndex(d => !d);
-  // Each step needs the one before it, so everything before the first open step is done.
-  const stateOf = (i: number): StepState => (current < 0 || i < current ? 'done' : i === current ? 'current' : 'waiting');
-  const [open, setOpen] = useState<number>(current < 0 ? 5 : current);
-  // Typing must not fold the text box away, so the input steps move on only with their Continue buttons.
-  useEffect(() => { if (current < 0 || current > 2) setOpen(current < 0 ? 5 : current); }, [current]);
-  const toggle = (i: number) => setOpen(o => (o === i ? -1 : i));
-  const needs = (i: number) => t(`text.step.${i}` as Key);
-  const font = s.fonts.find(f => f.id === s.fontId);
-  const res = s.result?.render.pxPerMm ? (1 / s.result.render.pxPerMm).toFixed(2) : '0.25';
-  // Fonts read from their file give exact outlines (pxPerMm 0); others are traced.
-  const exact = !!font && canOutline(font);
-  const convertedText = (r: NonNullable<typeof s.result>) => r.render.pxPerMm ? t('text.converted', { n: r.render.rings.length, res }) : t('text.convertedExact', { n: r.render.rings.length });
-  const errorText = (e: string) => (e === 'missing' ? t('text.err.missing', { chars: s.errorDetail }) : t(`text.err.${e}` as Key));
-  const summary = s.result?.key === key ? s.result.summary : null;
-  const blocking = summary?.checks.some(c => c.severity === 'error');
-  const hasKhmer = /[ក-៿᧠-᧿]/.test(s.text);
-  const fontStyle = useTextFontStyle();
+  useEffect(() => { void measureRatios(); }, [s.rows, s.presets, fonts]);
+
+  const views = typedViews(s, fonts);
+  const stage = batchStage(views);
+  const done = views.filter(v => v.result).length;
+  const convertible = views.some(canConvert);
+  const addable = canAddAll(views) && !s.busy;
+
+  const stateOf = (n: 1 | 2 | 3): StepState => {
+    if (n === 1) return views.length ? 'done' : 'current';
+    if (n === 2) return !views.length ? 'waiting' : stage === 'review' ? 'done' : 'current';
+    return stage === 'review' ? 'current' : 'waiting';
+  };
+  // Each stage opens the steps it needs, until the operator opens or folds one. The steps stay in place while
+  // typing, so a change that moves the stage never takes the text box away.
+  const [manual, setManual] = useState<Record<number, boolean>>({});
+  useEffect(() => setManual({}), [stage]);
+  const isOpen = (n: 1 | 2 | 3) => manual[n] ?? (stage === 'review' ? n === 3 : n !== 3);
+  const toggle = (n: 1 | 2 | 3) => setManual(m => ({ ...m, [n]: !isOpen(n) }));
+
+  const [focusRow, setFocusRow] = useState<string | null>(null);
+  const clearFocus = useCallback(() => setFocusRow(null), []);
+  const moveOn = (i: number) => {
+    const next = s.rows[i + 1];
+    setFocusRow(next ? next.id : addRow());
+  };
 
   return (
     <div className="text-flow">
       <ol className="steps" aria-label={t('text.steps')}>
-        <Step n={1} state={stateOf(0)} open={open === 0} onToggle={() => toggle(0)} summary={s.text.trim().split(/\s+/).join(' ').slice(0, 40)}>
-          <div className="field">
-            <label htmlFor="khmer-text">{t('text.input')}</label>
-            <textarea id="khmer-text" className="khmer-input" style={fontStyle} rows={3} value={s.text} maxLength={MAX_CHARS + 50} lang="km" spellCheck={false}
-              aria-invalid={problems.text === 'long'} aria-describedby="khmer-text-hint" onChange={e => editText({ text: e.target.value })} data-testid="text-input" />
-            <span className="field-foot">
-              <small id="khmer-text-hint" className="hint">{t('text.inputHint')}</small>
-              <small className={s.text.length > MAX_CHARS ? 'field-error' : 'hint'}>{t('text.chars', { n: s.text.length, max: MAX_CHARS })}</small>
-            </span>
-          </div>
-          {problems.text === 'long' && <p className="notice bad">{t('text.tooLong', { max: MAX_CHARS })}</p>}
-          {s.text.trim() && !hasKhmer && <p className="notice warn">{t('text.noKhmer')}</p>}
-          <button type="button" className="btn primary block" onClick={() => setOpen(1)} disabled={!ok1} data-testid="text-next-1">{t('text.next')}<Icon name="arrowRight" size={16} /></button>
+        <Step n={1} state={stateOf(1)} open={isOpen(1)} onToggle={() => toggle(1)} summary={t('text.rowsTyped', { n: views.length })}>
+          <ul className="text-rows">
+            {s.rows.map(row => viewRow(row, s, fonts)).map((v, i) => (
+              <RowEditor key={v.row.id} v={v} i={i} last={i === s.rows.length - 1} focus={focusRow === v.row.id} onFocused={clearFocus} onNext={() => moveOn(i)} />
+            ))}
+          </ul>
+          <button type="button" className="btn block" onClick={() => setFocusRow(addRow())} data-testid="text-add-row"><Icon name="plus" size={16} />{t('text.row.add')}</button>
+          <small className="hint">{t('text.row.hint')}</small>
+          <PresetManager />
         </Step>
 
-        <Step n={2} state={stateOf(1)} open={open === 1} onToggle={() => toggle(1)} needs={needs(1)} summary={font ? `${font.label} · ${s.refGlyph} = ${s.refHeight} mm` : undefined}>
-          <div className="field">
-            <label htmlFor="text-font">{t('text.font')}</label>
-            <FontPicker id="text-font" testId="text-font" compact />
-            <LocalFontsButton testId="text-font-local" />
-          </div>
-          <div className="font-sample" style={fontStyle} lang="km" aria-hidden="true">
-            {(s.text.trim() || 'កខគ សួស្តី').slice(0, 24)}
-          </div>
-          <div>
-            <button type="button" className="btn" onClick={() => fontInput.current?.click()} data-testid="text-font-upload"><Icon name="font" size={16} />{t('text.font.upload')}</button>
-            <input ref={fontInput} type="file" accept=".ttf,.otf,.woff,.woff2" hidden data-testid="font-input"
-              onChange={e => { const f = e.target.files?.[0]; if (f) void addFontFile(f); e.target.value = ''; }} />
-            <p className="hint">{t('text.font.uploadHint')}</p>
-          </div>
-          <div className="fields">
-            <div className="field">
-              <label htmlFor="ref-glyph">{t('text.refGlyph')}</label>
-              <input id="ref-glyph" type="text" className="glyph-input" style={fontStyle} value={s.refGlyph} maxLength={4} lang="km" aria-invalid={problems.settings === 'glyph'}
-                onChange={e => editText({ refGlyph: e.target.value })} data-testid="ref-glyph" />
-            </div>
-            <LengthField label={t('text.refHeight')} value={s.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId="ref-height"
-              onChange={v => { if (v !== null) editText({ refHeight: v }); }} />
-            <SelectField label={t('text.align')} value={s.align} wide={false} onChange={align => editText({ align })} testId="text-align"
-              options={[{ value: 'left', label: t('text.align.left') }, { value: 'center', label: t('text.align.center') }, { value: 'right', label: t('text.align.right') }]} />
-            <LengthField label={t('text.lineGap')} value={s.lineGap} min={0} max={1000} step={1} onChange={v => { if (v !== null) editText({ lineGap: v }); }} testId="line-gap" />
-          </div>
-          <p className="ref-explain" data-testid="ref-explain"><Icon name="ruler" size={16} /><span>{t('text.refHint', { glyph: s.refGlyph.trim() || 'ក', h: `${s.refHeight} mm` })}</span></p>
-          {problems.settings === 'height' && <p className="notice bad">{t('text.heightRange', { min: MIN_HEIGHT, max: MAX_HEIGHT })}</p>}
-          {problems.settings === 'glyph' && <p className="notice bad">{t('text.glyphRange')}</p>}
-          {s.error && s.error.startsWith('font') && <p className="notice bad" role="alert">{t(`text.err.${s.error}` as Key)}</p>}
-          {s.error === 'ref-blank' && <p className="notice bad" role="alert">{t('text.err.ref-blank')}</p>}
-          <button type="button" className="btn primary block" onClick={() => setOpen(2)} disabled={!ok2} data-testid="text-next-2">{t('text.next')}<Icon name="arrowRight" size={16} /></button>
-        </Step>
-
-        <Step n={3} state={stateOf(2)} open={open === 2} onToggle={() => toggle(2)} needs={needs(2)}>
-          <p className="hint">{t('text.preview.hint')}</p>
-          {s.previewKey && s.previewKey !== key && <p className="notice warn">{t('text.preview.changed')}</p>}
-          <button type="button" className="btn primary block" onClick={confirmPreview} disabled={!ok2} data-testid="text-preview-ok"><Icon name="check" size={16} />{t('text.preview.ok')}</button>
-        </Step>
-
-        <Step n={4} state={stateOf(3)} open={open === 3} onToggle={() => toggle(3)} needs={needs(3)} summary={s.result ? convertedText(s.result) : undefined}>
-          <p className="hint">{exact ? t('tt.method.exact') : t('text.convert.hint', { res })}</p>
-          {s.busy ? (
-            <div className="running" role="status">
-              <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.busy.done / Math.max(1, s.busy.total) * 100)}>
-                <i style={{ width: `${s.busy.stage === 'build' ? 95 : Math.max(8, Math.round(s.busy.done / Math.max(1, s.busy.total) * 90))}%` }} />
-              </div>
-              <p className="progress-note">{s.busy.stage === 'build' ? t('text.building') : t('text.converting', { n: Math.min(s.busy.done + 1, s.busy.total), total: s.busy.total })}</p>
-            </div>
-          ) : (
-            <button type="button" className="btn primary block" onClick={() => void convertText()} disabled={!ok3} data-testid="text-convert"><Icon name="path" size={16} />{t('text.convert')}</button>
+        <Step n={2} state={stateOf(2)} open={isOpen(2)} onToggle={() => toggle(2)} needs={t('text.step.1')} summary={t('text.converted.count', { n: done, total: views.length })}>
+          <p className="hint">{t('text.convertAll.hint')}</p>
+          {s.busy ? <ConvertProgress /> : (
+            <button type="button" className="btn primary block" onClick={() => void convertAll()} disabled={!convertible} data-testid="text-convert-all">
+              <Icon name="path" size={16} />{t('text.convertAll')}
+            </button>
           )}
-          {s.error && !s.error.startsWith('font') && s.error !== 'ref-blank' && <p className="notice bad" role="alert" data-testid="text-error">{errorText(s.error)}</p>}
-          {ok4 && s.result && <p className="notice ok" data-testid="text-converted">{convertedText(s.result)}</p>}
-          {ok4 && s.result && s.result.render.pxPerMm > 0 && s.result.render.pxPerMm < 4 && <p className="notice warn">{t('text.reduced', { res })}</p>}
         </Step>
 
-        <Step n={5} state={stateOf(4)} open={open === 4} onToggle={() => toggle(4)} needs={needs(4)}>
+        <Step n={3} state={stateOf(3)} open={isOpen(3)} onToggle={() => toggle(3)} needs={t('text.step.2')}>
           <p className="hint">{t('text.validate.hint')}</p>
-          {summary && s.result && (
-            <>
-              <dl className="stats" data-testid="text-stats">
-                <Stat label={t('text.stat.pieces')} value={summary.pieces} testId="text-pieces" />
-                <Stat label={t('text.stat.holes')} value={summary.holes} />
-                <Stat label={t('text.stat.contours')} value={summary.contours} />
-                <Stat label={t('text.stat.points')} value={summary.points.toLocaleString()} />
-                <Stat label={t('text.stat.size')} value={`${summary.width.toFixed(1)} × ${summary.height.toFixed(1)} mm`} testId="text-size" />
-                <Stat label={t('text.stat.ref', { glyph: s.refGlyph.trim() })} value={`${s.result.render.refMeasured.toFixed(1)} mm`} testId="text-ref" />
-                <Stat label={t('text.stat.smallest')} value={`${summary.smallest.toFixed(1)} mm`} />
-              </dl>
-              <ul className="notices" data-testid="text-checks">
-                {summary.checks.length ? summary.checks.map(c => (
-                  <li key={c.code} className={'notice ' + (c.severity === 'error' ? 'bad' : c.severity === 'warning' ? 'warn' : 'info')}>
-                    {t(`text.check.${c.code}` as Key, { n: c.count, detail: c.detail ?? '' })}
-                  </li>
-                )) : <li className="notice ok">{t('text.check.ok')}</li>}
-              </ul>
-              <button type="button" className="btn primary block" onClick={acceptOutlines} disabled={!ok4 || blocking} data-testid="text-accept"><Icon name="ok" size={16} />{t('text.accept')}</button>
-            </>
-          )}
-        </Step>
-
-        <Step n={6} state={stateOf(5)} open={open === 5} onToggle={() => toggle(5)} needs={needs(5)}>
-          <button type="button" className="btn primary block" onClick={addToProject} disabled={!ok5 || s.addedKey === key} data-testid="text-add"><Icon name="send" size={16} />{t('text.add')}</button>
-          <button type="button" className="btn block" onClick={downloadTextSvg} disabled={!ok5} data-testid="text-svg"><Icon name="download" size={16} />{t('text.svg')}</button>
+          <ul className="review-rows" data-testid="text-review">
+            {views.map(v => <ReviewRow key={v.row.id} v={v} i={s.rows.indexOf(v.row)} />)}
+          </ul>
+          {!canAddAll(views) && <p className="notice bad" role="alert" data-testid="text-add-blocked">{t('text.addAll.blocked')}</p>}
+          <button type="button" className="btn primary block" onClick={addAllToProject} disabled={!addable} data-testid="text-add-all"><Icon name="send" size={16} />{t('text.addAll')}</button>
+          <button type="button" className="btn block" onClick={downloadAllSvg} disabled={!views.every(v => v.result)} data-testid="text-svg-all"><Icon name="download" size={16} />{t('text.svg.all')}</button>
           <p className="hint">{t('text.export.hint')}</p>
-          {s.addedKey === key && <button type="button" className="link" onClick={restartText}>{t('text.restart')}</button>}
         </Step>
       </ol>
     </div>

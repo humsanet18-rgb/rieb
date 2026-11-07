@@ -1,23 +1,30 @@
 import { tr, useT } from '../../app/i18n';
+import { Icon } from '../../components/icons';
 import { Modal } from '../../components/modal';
 import { useStore } from '../../stores/store';
 import { closeModal } from '../../stores/ui-store';
-import { inputKey, textStore } from './text-store';
+import { batchStore, hasUnaddedResults, newJob, resetBatch, stopConversion } from './batch-store';
 import { TextPanel } from './TextPanel';
 import { TextStage } from './TextStage';
 
+/** The next job starts by typing, once the question has gone and the new row is on screen. */
+async function startNewJob(): Promise<void> {
+  if (await newJob()) requestAnimationFrame(() => document.querySelector<HTMLElement>('.text-row textarea')?.focus());
+}
+
 /**
- * Khmer text to foam outlines: the six steps beside a live stage that shows the shaped text,
- * then the traced curves. The typed text is kept as a draft, so closing loses nothing but accepted outlines.
+ * Khmer text to foam outlines: many rows in one pass, each in its own style, beside a live stage. Rows stay while the
+ * window is closed and opened again, but only in memory, and a new job or another document clears them.
  */
 export function TextModal() {
   const { t } = useT();
-  const busy = useStore(textStore, s => s.busy);
-  // Outlines that were accepted but never added are the one thing closing would lose.
-  const unsent = () => { const s = textStore.get(), key = inputKey(s); return s.acceptedKey === key && s.addedKey !== key; };
+  const busy = useStore(batchStore, s => s.busy);
+  const newJobButton = (
+    <button type="button" className="btn small" onClick={() => void startNewJob()} data-testid="text-new-job"><Icon name="new" size={16} />{t('text.newJob')}</button>
+  );
   return (
-    <Modal size="workspace" title={t('nav.section.text')} subtitle={t('sec.text.sub')} icon="text" testId="text-modal"
-      onClose={closeModal} busy={busy ? tr('textm.busy') : null} dirty={unsent}>
+    <Modal size="workspace" title={t('nav.section.text')} subtitle={t('sec.text.sub')} icon="text" testId="text-modal" headerExtra={newJobButton}
+      onClose={closeModal} busy={busy ? tr('textm.busy') : null} onStop={stopConversion} dirty={hasUnaddedResults} onDiscard={resetBatch}>
       <div className="modal-split text-split">
         <section className="modal-side" aria-label={t('text.steps')}><TextPanel /></section>
         <div className="modal-main stage-host"><TextStage /></div>
