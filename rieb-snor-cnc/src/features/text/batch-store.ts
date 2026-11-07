@@ -15,9 +15,13 @@ import { markRecent } from './font-prefs';
 import { summarise, textDesign, type TextSummary } from './geometry';
 import { MAX_PRESETS, readPresets, validPreset, writePresets, type TextPreset } from './presets';
 import { referenceRatio, TextRenderError, type FontChoice, type TextRenderCode, type TextRenderResult } from './render';
-import { loadFont, MAX_CHARS, textStore } from './text-store';
+import { loadFont, MAX_CHARS, MAX_HEIGHT, MIN_HEIGHT, textStore } from './text-store';
 
-export interface TextRow { id: string; text: string; presetId: string }
+export interface TextRow {
+  id: string; text: string; presetId: string;
+  /** This row's own font and reference height, over its style's; the style itself is not changed. */
+  fontId?: string; refHeight?: number;
+}
 
 export interface RowResult { key: string; render: TextRenderResult; built: BuildResult; summary: TextSummary }
 export interface RowError { key: string; code: TextRenderCode; detail: string }
@@ -56,18 +60,25 @@ export type RowProblem = 'long' | 'preset' | 'font';
 
 export interface RowView {
   row: TextRow;
-  preset: TextPreset | null;
   font: FontChoice | null;
   /** Null while a problem stops the row from being converted. */
   key: string | null;
   problem: RowProblem | null;
+  /** The row's style with its own font and size, if it has any. */
+  preset: TextPreset | null;
   /** Only ever a result or error for the row as it is now. */
   result: RowResult | null;
   error: RowError | null;
 }
 
+/** The style as this row uses it: the row's own font and size, where it has them, over the style's. */
+export function rowStyle(row: TextRow, presets: TextPreset[]): TextPreset | null {
+  const p = presets.find(x => x.id === row.presetId);
+  return p ? { ...p, fontId: row.fontId ?? p.fontId, refHeight: row.refHeight ?? p.refHeight } : null;
+}
+
 export function viewRow(row: TextRow, s: BatchState, fonts: FontChoice[]): RowView {
-  const preset = s.presets.find(p => p.id === row.presetId) ?? null;
+  const preset = rowStyle(row, s.presets);
   const font = (preset && fonts.find(f => f.id === preset.fontId)) ?? null;
   const problem: RowProblem | null = row.text.length > MAX_CHARS ? 'long' : !preset ? 'preset' : !font ? 'font' : null;
   const key = problem || !preset ? null : rowKey(row.text, preset);
@@ -118,17 +129,22 @@ export function seedRows(): void {
   batchStore.patch({ rows: s.presets.slice(0, SEEDED_ROWS).map((p, i) => (i ? newRow(p.id) : { ...first, presetId: p.id })) });
 }
 
-/** Adds a row in the style of the row above it; returns its id. */
+/** Adds a row in the style, font and size of the row above it; returns its id. */
 export function addRow(): string {
   const s = batchStore.get(), last = s.rows[s.rows.length - 1];
-  const row = newRow(last && s.presets.some(p => p.id === last.presetId) ? last.presetId : s.presets[0].id);
+  const row = last && s.presets.some(p => p.id === last.presetId) ? { ...last, id: newId('row'), text: '' } : newRow(s.presets[0].id);
   batchStore.patch({ rows: [...s.rows, row] });
   return row.id;
 }
 
-export function editRow(id: string, part: Partial<Pick<TextRow, 'text' | 'presetId'>>): void {
+/** Choosing a style takes its font and size as well. A size out of range is ignored. */
+export function editRow(id: string, part: Partial<Omit<TextRow, 'id'>>): void {
+  if (part.refHeight !== undefined && !(part.refHeight >= MIN_HEIGHT && part.refHeight <= MAX_HEIGHT)) return;
+  if (part.fontId) markRecent(part.fontId);
   const s = batchStore.get();
-  batchStore.patch({ rows: s.rows.map(r => (r.id === id ? { ...r, ...part } : r)) });
+  batchStore.patch({
+    rows: s.rows.map(r => (r.id !== id ? r : { ...(part.presetId !== undefined ? { id: r.id, text: r.text, presetId: r.presetId } : r), ...part }))
+  });
 }
 
 function without<T>(map: Record<string, T>, id: string): Record<string, T> {

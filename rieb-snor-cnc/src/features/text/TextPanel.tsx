@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useLength } from '../../app/units';
+import { LengthField, useLength } from '../../app/units';
 import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { Stat } from '../../components/ui';
@@ -8,9 +8,9 @@ import {
   addAllToProject, addRow, batchStage, batchStore, canAddAll, canConvert, convertAll, downloadAllSvg, downloadRowSvg, editRow, glyphOf, measureRatios,
   ratioKey, removeRow, typedViews, viewRow, type RowError, type RowResult, type RowView
 } from './batch-store';
-import { useFontStyle } from './FontPicker';
+import { FontPicker, useFontStyle } from './FontPicker';
 import { PresetManager } from './PresetManager';
-import { MAX_CHARS, scanFonts, textStore } from './text-store';
+import { MAX_CHARS, MAX_HEIGHT, MIN_HEIGHT, scanFonts, textStore } from './text-store';
 
 type StepState = 'done' | 'current' | 'waiting';
 /** Where a row list sits: the window opens over the Text tool, and each needs its own ids. */
@@ -92,8 +92,35 @@ function RowEditor({ v, i, last, focus, onFocused, onNext, prefix }: { v: RowVie
         </select>
         <button type="button" className="icon-btn" aria-label={t('text.row.delete', { n: i + 1 })} title={t('text.row.delete', { n: i + 1 })} onClick={() => removeRow(row.id)} data-testid={`${prefix}-row-delete-${i}`}><Icon name="trash" size={16} /></button>
       </div>
+      {v.preset && <RowFontSize v={v} i={i} prefix={prefix} />}
       <RowNotices v={v} />
     </li>
+  );
+}
+
+/** The row's font and size, changed for this row alone; its style is left as it was saved. */
+function RowFontSize({ v, i, prefix }: { v: RowView; i: number; prefix: RowPlace }) {
+  const { t } = useT();
+  const style = useStore(batchStore, s => s.presets.find(p => p.id === v.row.presetId));
+  const { row } = v, preset = v.preset!;
+  const id = useId();
+  const own = !!style && (style.fontId !== preset.fontId || style.refHeight !== preset.refHeight);
+  return (
+    <>
+      <div className="field-grid">
+        <div className="field">
+          <label htmlFor={id}>{t('text.font')}</label>
+          <FontPicker id={id} testId={`${prefix}-row-font-${i}`} compact value={preset.fontId} missing={t('text.preset.fontMissingShort')} onChange={fontId => editRow(row.id, { fontId })} />
+        </div>
+        <LengthField label={t('text.row.height', { glyph: glyphOf(preset) })} value={preset.refHeight} min={MIN_HEIGHT} max={MAX_HEIGHT} step={1} testId={`${prefix}-row-height-${i}`}
+          onChange={h => { if (h !== null) editRow(row.id, { refHeight: h }); }} />
+      </div>
+      {own && (
+        <p className="hint text-row-own">{t('text.row.own')}{' '}
+          <button type="button" className="link" onClick={() => editRow(row.id, { presetId: row.presetId })} data-testid={`${prefix}-row-reset-${i}`}>{t('text.row.useStyle', { name: style.name })}</button>
+        </p>
+      )}
+    </>
   );
 }
 
@@ -136,7 +163,7 @@ function ReviewRow({ v, i }: { v: RowView; i: number }) {
       <div className="review-head">
         <span className="review-title">
           <b lang="km" style={fontStyle}>{v.row.text.replace(/\s+/g, ' ').trim()}</b>
-          <small lang="km">{t('text.row', { n: i + 1 })}{preset ? ` · ${preset.name} · ${glyphOf(preset)} = ${L.show(preset.refHeight, 0)}` : ''}</small>
+          <small lang="km">{t('text.row', { n: i + 1 })}{preset ? ` · ${preset.name} · ${v.font?.label ?? t('text.preset.fontMissingShort')} · ${glyphOf(preset)} = ${L.show(preset.refHeight, 0)}` : ''}</small>
         </span>
         {result && (
           <button type="button" className="icon-btn" aria-label={t('text.svg.row', { n: i + 1 })} title={t('text.svg.row', { n: i + 1 })} onClick={() => downloadRowSvg(v.row.id)} data-testid={`text-row-svg-${i}`}>

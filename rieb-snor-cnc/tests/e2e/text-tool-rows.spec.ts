@@ -37,6 +37,16 @@ test('Text tool: three kinds of text in rows → one Convert → three text curv
   expect(heights[0]).toBeGreaterThan(heights[1]);
   expect(heights[1]).toBeGreaterThan(heights[2]);
 
+  // A row's own font and size change that row only; its style stays as saved.
+  await page.getByTestId('tt-row-height-0').fill('100');
+  await page.getByTestId('tt-row-height-0').press('Enter');
+  await expect.poll(async () => parseFloat(await page.getByTestId('text-row-preview-0-h').textContent() ?? '')).toBeLessThan(heights[0] * 0.6);
+  await page.getByTestId('tt-row-font-0').selectOption('battambang-700');
+  await expect(page.getByTestId('tt-preset-0')).toHaveValue('heading');
+  await expect(page.getByTestId('tt-row-reset-0')).toBeVisible();
+  await expect(page.getByTestId('tt-row-reset-1')).toHaveCount(0);
+  await expect(page.getByTestId('tt-row-height-1')).toHaveValue('120');
+
   await page.getByTestId('tt-rows-convert').click();
   await expect(items(page)).toHaveCount(3, { timeout: 60_000 });
   await page.getByTestId('undo').click();
