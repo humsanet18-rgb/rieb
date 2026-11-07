@@ -673,3 +673,64 @@ describe('several kinds of text in the Text tool', async () => {
     expect(localStorage.getItem('rieb-snor.text-tool-rows')).toBe('0');
   });
 });
+
+describe("a row's own font and size", () => {
+  const own = () => { type(['ក', 'heading'], ['ខ', 'heading']); editRow(rows()[0].id, { fontId: 'battambang-400', refHeight: 150 }); };
+
+  it('apply to that row alone, leave the saved style as it was, and are what the row converts with', async () => {
+    own();
+    expect(views().map(v => [v.preset?.fontId, v.preset?.refHeight, v.font?.id])).toEqual([['battambang-400', 150, 'battambang-400'], ['moul-400', 200, 'moul-400']]);
+    expect(batchStore.get().presets.find(p => p.id === 'heading')).toMatchObject({ fontId: 'moul-400', refHeight: 200 });
+    expect(JSON.parse(localStorage.getItem(PRESET_KEY) ?? '[]').find((p: { id: string }) => p.id === 'heading')?.refHeight ?? 200).toBe(200);
+    await convertAll();
+    expect(hook.inputs.map(x => [x.fontId, x.refHeight])).toEqual([['battambang-400', 150], ['moul-400', 200]]);
+  });
+
+  it('make a converted row stale when changed', async () => {
+    type('ក');
+    await convertAll();
+    expect(canAddAll(views())).toBe(true);
+    editRow(rows()[0].id, { refHeight: 99 });
+    expect(views()[0].result).toBeNull();
+    expect(canAddAll(views())).toBe(false);
+    editRow(rows()[0].id, { fontId: 'battambang-700' });
+    await convertAll();
+    expect(hook.inputs.at(-1)).toMatchObject({ fontId: 'battambang-700', refHeight: 99 });
+  });
+
+  it('give way to the style chosen next', () => {
+    own();
+    const id = rows()[0].id;
+    editRow(id, { presetId: 'small' });
+    expect(rows()[0]).toEqual({ id, text: 'ក', presetId: 'small' });
+    expect(views()[0].preset).toMatchObject({ fontId: 'battambang-400', refHeight: 60 });
+  });
+
+  it('carry on to the row added after it', () => {
+    own();
+    removeRow(rows()[1].id);
+    const id = addRow();
+    expect(rows().find(r => r.id === id)).toEqual({ id, text: '', presetId: 'heading', fontId: 'battambang-400', refHeight: 150 });
+  });
+
+  it('ignore a size out of range, and block a font that is gone without drawing in another', () => {
+    type('ក');
+    const id = rows()[0].id;
+    editRow(id, { refHeight: 1 });
+    editRow(id, { refHeight: 5000 });
+    expect(rows()[0].refHeight).toBeUndefined();
+    editRow(id, { fontId: 'file-gone-1' });
+    expect(views()[0]).toMatchObject({ problem: 'font', font: null, key: null });
+    expect(views()[0].preset?.fontId).toBe('file-gone-1');
+  });
+
+  it('are gone with the rows on a new job', async () => {
+    own();
+    const yes = newJob();
+    await later();
+    answer(true);
+    expect(await yes).toBe(true);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toEqual({ id: rows()[0].id, text: '', presetId: 'heading' });
+  });
+});
