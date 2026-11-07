@@ -570,3 +570,106 @@ describe('rows', () => {
     expect(canAddAll(views())).toBe(true);
   });
 });
+
+describe('several kinds of text in the Text tool', async () => {
+  const tool = await import('../../src/features/design/text-tool');
+  const { currentDoc } = await import('../../src/features/design/actions');
+  const { designStore } = await import('../../src/features/design/design-store');
+  const { toPolygons } = await import('../../src/engines/vector-engine/document');
+  const { seedRows } = batch;
+  const items = () => currentDoc().layers.flatMap(l => l.items);
+  const topLeft = (item: Parameters<typeof toPolygons>[0][number]) => {
+    const pts = toPolygons([item]).closed.flat();
+    return [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))];
+  };
+
+  it('stacks rows down the page, each aligned within the widest', () => {
+    expect(tool.stackOnPage([10, 5], [{ w: 200, h: 200, align: 'center' }, { w: 120, h: 120, align: 'left' }, { w: 60, h: 60, align: 'right' }]))
+      .toEqual([[10, 5], [10, 225], [150, 365]]);
+  });
+
+  it('puts every row on the page as text curves in one undo step, then starts an empty job', async () => {
+    tool.textTool.patch({ at: [10, 5] });
+    type(['ក', 'heading'], ['ខ', 'subtitle'], ['គ', 'small']);
+    const past = projectStore.get().past.length;
+
+    expect(await tool.convertRowsToCurves()).toBe(true);
+
+    const placed = items();
+    expect(placed.map(i => i.name)).toEqual(['ក', 'ខ', 'គ']);
+    expect(placed.map(i => (i.type === 'path' ? [i.text?.font, i.text?.refHeight, i.text?.tracking] : null)))
+      .toEqual([['moul-400', 200, 0], ['battambang-700', 120, 0], ['battambang-400', 60, 0]]);
+    expect(placed.map(topLeft)).toEqual([[10, 5], [50, 225], [80, 365]]);
+    expect(designStore.get().selected).toEqual(placed.map(i => i.id));
+    expect(projectStore.get().past.length).toBe(past + 1);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].text).toBe('');
+    expect(uiStore.get().toast?.text).toContain('3');
+
+    undo();
+    expect(items()).toHaveLength(0);
+  });
+
+  it('puts nothing on the page when a row fails, and keeps the rows to fix', async () => {
+    hook.failOn = 'ខ';
+    type('ក', 'ខ');
+    const past = projectStore.get().past.length;
+    expect(await tool.convertRowsToCurves()).toBe(false);
+    expect(items()).toHaveLength(0);
+    expect(projectStore.get().past.length).toBe(past);
+    expect(rows().map(r => r.text)).toEqual(['ក', 'ខ']);
+    expect(views()[1].error?.code).toBe('missing');
+  });
+
+  it('does not start while a row cannot be converted as it stands', async () => {
+    type('ក', 'ខ'.repeat(400));
+    expect(batch.rowsReady()).toBe(false);
+    expect(await tool.convertRowsToCurves()).toBe(false);
+    expect(hook.inputs).toHaveLength(0);
+    resetBatch();
+    expect(batch.rowsReady()).toBe(false);
+  });
+
+  it('puts nothing on the page when stopped, or when another document opens meanwhile', async () => {
+    for (const interrupt of [() => batch.stopConversion(), () => createProject()]) {
+      const gate = deferred();
+      hook.gate = gate.promise;
+      type('ក', 'ខ');
+      const done = tool.convertRowsToCurves();
+      await later();
+      await interrupt();
+      gate.open();
+      expect(await done).toBe(false);
+      expect(items()).toHaveLength(0);
+      hook.gate = null;
+    }
+  });
+
+  it('offers a row for each style, up to four, only in an untouched job', () => {
+    resetBatch();
+    const first = rows()[0].id;
+    seedRows();
+    expect(rows().map(r => r.presetId)).toEqual(['heading', 'subtitle', 'small']);
+    expect(rows()[0].id).toBe(first);
+    addPreset(); addPreset();
+    resetBatch();
+    seedRows();
+    expect(rows()).toHaveLength(4);
+    type('ក');
+    seedRows();
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('remembers the choice of rows, never the text, and changes existing curves as one text', async () => {
+    tool.setTextRows(true);
+    expect(localStorage.getItem('rieb-snor.text-tool-rows')).toBe('1');
+    expect(tool.usingRows(tool.textTool.get())).toBe(true);
+    type('ក');
+    expect(await tool.convertRowsToCurves()).toBe(true);
+    tool.textTool.patch({ editing: items()[0].id });
+    expect(tool.usingRows(tool.textTool.get())).toBe(false);
+    tool.textTool.patch({ editing: null });
+    tool.setTextRows(false);
+    expect(localStorage.getItem('rieb-snor.text-tool-rows')).toBe('0');
+  });
+});

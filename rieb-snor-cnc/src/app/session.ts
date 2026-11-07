@@ -27,7 +27,7 @@ export function resetDocumentState(): void {
     dialog: ui.dialog === 'help' ? ui.dialog : null
   });
   designStore.patch({ selected: [], tool: 'pick', panel: null, jump: null, menu: null, fit: 'page', pasteCount: 0, cursor: null });
-  textTool.patch({ editing: null, preview: null, at: [20, 20], status: 'idle', error: null, detail: '', busy: false, focus: null });
+  textTool.patch({ editing: null, preview: null, at: [20, 20], status: 'idle', error: null, detail: '', busy: false, focus: null, rowPreviews: {} });
   resetTextForDocument();
   resetBatch();
   quickStore.patch({ step: 'text', item: null, busy: false });

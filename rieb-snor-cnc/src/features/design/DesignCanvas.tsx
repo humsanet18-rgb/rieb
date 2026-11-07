@@ -10,11 +10,14 @@ import { IDENTITY, type PathItem, type ShapeKind, type Subpath, type VectorDocum
 import { projectStore } from '../../stores/project-store';
 import { useStore } from '../../stores/store';
 import type { BBox, Matrix, Point } from '../../types/geometry';
+import type { OutlineResult } from '../../engines/text-engine/outline';
+import { batchStore, glyphOf, typedViews } from '../text/batch-store';
+import { canOutline } from '../text/outline-fonts';
 import { textStore } from '../text/text-store';
 import { addItem, docOf, transformSelection, zoomBy } from './actions';
 import { designStore, type DesignTool } from './design-store';
 import { MenuList } from './MenuBar';
-import { editTextItem, placeText, textTool } from './text-tool';
+import { editTextItem, placeText, stackOnPage, textTool, usingRows } from './text-tool';
 import { addNodeAt, movePickedNodes, nodeItem, pageNodes, pickNodes } from './node-tool';
 
 const RULER = 22;
@@ -130,26 +133,66 @@ function Ruler({ axis, from, zoom, length, cursor }: { axis: 'x' | 'y'; from: nu
   );
 }
 
+/** Shaped outlines with their size in mm. */
+function ShapedText({ r, k, label, testId }: { r: OutlineResult; k: number; label: string; testId: string }) {
+  const L = useLength();
+  const d = useMemo(() => r.glyphs.map(g => pathData(g.subpaths)).join(''), [r]);
+  return (
+    <>
+      <path className="v-text-preview" d={d} fillRule="nonzero" strokeWidth={k} data-testid={`${testId}-path`} />
+      <rect className="v-text-box" x={0} y={0} width={r.width} height={r.height} strokeWidth={k} strokeDasharray={`${4 * k} ${3 * k}`} />
+      <text className="v-dim" x={r.width / 2} y={-6 * k} fontSize={12 * k} textAnchor="middle" data-testid={`${testId}-w`}>{L.show(r.width)}</text>
+      <text className="v-dim" x={r.width + 6 * k} y={r.height / 2} fontSize={12 * k} data-testid={`${testId}-h`}>{L.show(r.height)}</text>
+      <text className="v-dim muted" x={0} y={r.height + 16 * k} fontSize={11 * k}>{label}</text>
+    </>
+  );
+}
+
+/** Marks where text will land before there is any to show. */
+function TextMark({ k, label }: { k: number; label: string }) {
+  return (
+    <>
+      <path className="v-text-mark" d={`M${-8 * k} 0H${8 * k}M0 ${-8 * k}V${8 * k}`} strokeWidth={1.5 * k} />
+      <text className="v-dim muted" x={10 * k} y={-6 * k} fontSize={12 * k}>{label}</text>
+    </>
+  );
+}
+
 /** The Text tool's live result: the font's shaped outlines where they will land, with their size in mm. */
 function TextPreview({ zoom }: { zoom: number }) {
   const { t } = useT();
   const at = useStore(textTool, s => s.at), preview = useStore(textTool, s => s.preview), status = useStore(textTool, s => s.status);
   const L = useLength();
   const ref = useStore(textStore, s => `${s.refGlyph.trim() || 'ក'} = `) + L.show(useStore(textStore, s => s.refHeight), 0);
-  const d = useMemo(() => preview?.result.glyphs.map(g => pathData(g.subpaths)).join('') ?? '', [preview]);
   const k = 1 / zoom, r = preview?.result;
   return (
     <g transform={`translate(${at[0]} ${at[1]})`} data-testid="text-preview" data-status={status}>
-      {r ? <>
-        <path className="v-text-preview" d={d} fillRule="nonzero" strokeWidth={k} data-testid="text-preview-path" />
-        <rect className="v-text-box" x={0} y={0} width={r.width} height={r.height} strokeWidth={k} strokeDasharray={`${4 * k} ${3 * k}`} />
-        <text className="v-dim" x={r.width / 2} y={-6 * k} fontSize={12 * k} textAnchor="middle" data-testid="text-preview-w">{L.show(r.width)}</text>
-        <text className="v-dim" x={r.width + 6 * k} y={r.height / 2} fontSize={12 * k} data-testid="text-preview-h">{L.show(r.height)}</text>
-        <text className="v-dim muted" x={0} y={r.height + 16 * k} fontSize={11 * k}>{ref}</text>
-      </> : <>
-        <path className="v-text-mark" d={`M${-8 * k} 0H${8 * k}M0 ${-8 * k}V${8 * k}`} strokeWidth={1.5 * k} />
-        <text className="v-dim muted" x={10 * k} y={-6 * k} fontSize={12 * k}>{t(status === 'traced' ? 'tt.stage.traced' : status === 'loading' ? 'tt.stage.loading' : 'tt.stage.empty')}</text>
-      </>}
+      {r ? <ShapedText r={r} k={k} label={ref} testId="text-preview" />
+        : <TextMark k={k} label={t(status === 'traced' ? 'tt.stage.traced' : status === 'loading' ? 'tt.stage.loading' : 'tt.stage.empty')} />}
+    </g>
+  );
+}
+
+/** The rows, each in its own style, stacked where they will land. A row without its font is left out, never drawn in another. */
+function RowsPreview({ zoom }: { zoom: number }) {
+  const { t } = useT();
+  const L = useLength();
+  const at = useStore(textTool, s => s.at), previews = useStore(textTool, s => s.rowPreviews);
+  const batch = useStore(batchStore, s => s), fonts = useStore(textStore, s => s.fonts);
+  const k = 1 / zoom;
+  const rows = typedViews(batch, fonts).filter(v => !v.problem).map(v => {
+    const shaped = previews[v.row.id]?.key === v.key ? previews[v.row.id] : null, r = shaped?.result ?? null, preset = v.preset!;
+    return { v, r, failed: !!shaped && !r, preset, w: r?.width ?? 0, h: r?.height ?? preset.refHeight, align: preset.align };
+  });
+  const places = stackOnPage([0, 0], rows);
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`} data-testid="text-rows-preview">
+      {rows.length ? rows.map(({ v, r, failed, preset }, i) => (
+        <g key={v.row.id} transform={`translate(${places[i][0]} ${places[i][1]})`}>
+          {r ? <ShapedText r={r} k={k} label={`${glyphOf(preset)} = ${L.show(preset.refHeight, 0)}`} testId={`text-row-preview-${i}`} />
+            : <TextMark k={k} label={t(failed ? 'tt.rows.stageError' : v.font && canOutline(v.font) ? 'tt.stage.loading' : 'tt.stage.traced')} />}
+        </g>
+      )) : <TextMark k={k} label={t('tt.stage.empty')} />}
     </g>
   );
 }
@@ -176,6 +219,7 @@ export function DesignCanvas() {
   const showGrid = useStore(designStore, s => s.grid), rulers = useStore(designStore, s => s.rulers), gridMm = useStore(designStore, s => s.gridMm);
   const cursor = useStore(designStore, s => s.cursor);
   const editingText = useStore(textTool, s => (tool === 'text' ? s.editing : null));
+  const textRows = useStore(textTool, usingRows);
   const wrap = useRef<HTMLDivElement>(null);
   // Zero until measured, so fitting waits for the real size.
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -510,7 +554,7 @@ export function DesignCanvas() {
               return <path key={id} className="v-selected" d={d} transform={live.m ? `matrix(${live.m.join(' ')})` : undefined} strokeWidth={1.5 / zoom} />;
             })}
             {nodeView && <NodeOverlay subpaths={nodeView} picked={picked} zoom={zoom} />}
-            {tool === 'text' && <TextPreview zoom={zoom} />}
+            {tool === 'text' && (textRows ? <RowsPreview zoom={zoom} /> : <TextPreview zoom={zoom} />)}
             {ghost && <path className="v-ghost" d={ghost} strokeWidth={1.5 / zoom} strokeDasharray={`${5 / zoom} ${3 / zoom}`} data-testid="arrange-ghost" />}
             {live.shape && <path className="v-draft" d={pathData(live.shape)} strokeWidth={1.5 / zoom} data-testid="design-draft" />}
             {poly && <circle className="v-start" cx={poly[0][0]} cy={poly[0][1]} r={tol} strokeWidth={1.5 / zoom} />}

@@ -12,8 +12,9 @@ import {
   sendToProduction, separateSelection, showAll, ungroupSelection, unlockAll, zoomBy, currentDoc
 } from './actions';
 import { setSettings } from '../nesting/SheetPanel';
+import { rowsReady } from '../text/batch-store';
 import { textProblems, textStore } from '../text/text-store';
-import { convertToCurves, editTextItem, startTextTool } from './text-tool';
+import { convertTextTool, editTextItem, startTextTool, textTool, usingRows } from './text-tool';
 import { designStore, saveDesignPrefs, type DesignState } from './design-store';
 import { addNodesAfterPicked, deletePickedNodes, hasPickedNodes, pickedKinds, setPickedSegments } from './node-tool';
 import { openPanel } from './panels';
@@ -46,7 +47,11 @@ const textItem = () => { const ids = selection(), doc = currentDoc(); const i = 
 const dialog = (design: 'palette' | 'shortcuts' | 'customize') => () => uiStore.patch({ dialog: { design } });
 const hasLayout = () => !!activeLayout(projectStore.get().project);
 const hasDesigns = () => projectStore.get().project.designs.length > 0;
-const textReady = () => { const p = textProblems(textStore.get()); return !p.text && !p.settings; };
+const textReady = () => {
+  if (usingRows(textTool.get())) return rowsReady();
+  const p = textProblems(textStore.get());
+  return !p.text && !p.settings;
+};
 const hasCurves = () => { const doc = currentDoc(); return doc.layers.some(l => l.items.length > 0); };
 const view = () => (uiStore.get().section === 'design' ? 'design' : ['import', 'nest', 'machine', 'path', 'editor'].includes(uiStore.get().section) ? 'cut' : null);
 
@@ -111,7 +116,7 @@ export const COMMANDS: Command[] = [
   // F8 belongs to the Text tool in the toolbox; this command puts it in the Text menu.
   { id: 'tool.text', label: 'tt.tool', icon: 'text', run: () => startTextTool('text') },
   { id: 'text.edit', label: 'cmd.editText', icon: 'edit', run: () => { const i = textItem(); if (i) editTextItem(i.id); }, enabled: () => !!textItem() },
-  { id: 'text.convert', label: 'tt.convert', icon: 'curves', keys: 'Ctrl+Q', run: () => void convertToCurves(), enabled: textReady },
+  { id: 'text.convert', label: 'tt.convert', icon: 'curves', keys: 'Ctrl+Q', run: () => void convertTextTool(), enabled: textReady },
   { id: 'text.khmer', label: 'cmd.textWizard', icon: 'text', run: () => openModal('text') },
 
   { id: 'arrange.alignLeft', label: 'align.left', icon: 'alignLeft', keys: 'L', run: () => alignSelection('left'), enabled: sel() },

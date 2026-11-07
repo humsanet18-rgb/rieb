@@ -6,7 +6,7 @@ import { FontSample } from '../features/text/FontStudio';
 import { fontPrefs } from '../features/text/font-prefs';
 import { editText, textStore } from '../features/text/text-store';
 import { openProject, openView } from '../features/projects/OpenDialog';
-import { startTextTool } from '../features/design/text-tool';
+import { startTextTool, textTool } from '../features/design/text-tool';
 import { listProjects, type ProjectSummary } from '../services/db';
 import { activeLayout, flushSave, projectStore } from '../stores/project-store';
 import { useStore } from '../stores/store';
@@ -40,7 +40,7 @@ function RecentFonts() {
       <ul className="start-font-list">
         {list.map(f => (
           <li key={f.id}>
-            <button type="button" onClick={() => void startNew(() => { editText({ fontId: f.id }); go('design'); startTextTool('text'); })} data-testid={`start-font-${f.id}`}>
+            <button type="button" onClick={() => void startNew(() => { textTool.patch({ many: false }); editText({ fontId: f.id }); go('design'); startTextTool('text'); })} data-testid={`start-font-${f.id}`}>
               <FontSample font={f} text="កខគ" />
               <small>{f.label}</small>
             </button>
