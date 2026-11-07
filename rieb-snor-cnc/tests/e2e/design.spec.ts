@@ -264,6 +264,8 @@ test('imports SVG onto the page and keeps the drawing after a reload', async ({ 
 });
 
 test('every enabled menu command runs without an error', async ({ page }) => {
+  // It walks every command in the app, so its limit is for the whole walk; each step keeps its own timeout, so a hang still fails.
+  test.slow();
   const errors = watchErrors(page);
   await start(page);
   // Advanced mode shows every command; it is a preference, in Options.

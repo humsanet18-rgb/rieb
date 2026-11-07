@@ -95,7 +95,7 @@ export function TextToolPanel() {
         onChange={v => { if (v !== null) setTextWidth(v); }} />}
       <div className="field wide">
         <span className="label-row"><span id="tt-align-label">{t('tt.align')}</span></span>
-        <div className="segmented tt-row" role="radiogroup" aria-labelledby="tt-align-label">
+        <div className="segmented" role="radiogroup" aria-labelledby="tt-align-label">
           {(['left', 'center', 'right'] as const).map(a => (
             <label key={a} className={s.align === a ? 'on' : ''}>
               <input type="radio" name="tt-align" checked={s.align === a} onChange={() => editText({ align: a })} data-testid={`tt-align-${a}`} />

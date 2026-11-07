@@ -2,6 +2,7 @@ import { arrangeStore } from '../features/design/ArrangePanel';
 import { designStore } from '../features/design/design-store';
 import { textTool } from '../features/design/text-tool';
 import { quickStore } from '../features/quick/quick-store';
+import { resetBatch } from '../features/text/batch-store';
 import { resetTextForDocument } from '../features/text/text-store';
 import { flushSave, onOtherTab, onProjectSwitch, projectStore } from '../stores/project-store';
 import { toast, uiStore } from '../stores/ui-store';
@@ -27,7 +28,8 @@ export function resetDocumentState(): void {
   });
   designStore.patch({ selected: [], tool: 'pick', panel: null, jump: null, menu: null, fit: 'page', pasteCount: 0, cursor: null });
   textTool.patch({ editing: null, preview: null, at: [20, 20], status: 'idle', error: null, detail: '', busy: false, focus: null });
-  resetTextForDocument(projectStore.get().project.id);
+  resetTextForDocument();
+  resetBatch();
   quickStore.patch({ step: 'text', item: null, busy: false });
   arrangeStore.patch({ ghost: null });
 }

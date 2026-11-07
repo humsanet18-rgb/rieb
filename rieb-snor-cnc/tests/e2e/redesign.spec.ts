@@ -35,31 +35,26 @@ test('Khmer text becomes cut-ready outlines at the chosen reference height', asy
   await goTo(page, 'text');
   await expect(page.getByTestId('text-modal')).toBeVisible();
   await expect(page.getByTestId('text-step-1')).toHaveAttribute('data-state', 'current');
-  await expect(page.getByTestId('text-step-4')).toHaveAttribute('data-state', 'waiting');
-  await page.getByTestId('text-input').fill('សួស');
-  await page.getByTestId('text-input').pressSequentially('្តី');
-  await expect(page.getByTestId('text-input')).toBeVisible();
-  await page.getByTestId('text-next-1').click();
-  await page.getByTestId('ref-height').fill('60');
-  await page.getByTestId('ref-height').blur();
-  await expect(page.getByTestId('ref-explain')).toContainText('60');
+  await expect(page.getByTestId('text-step-3')).toHaveAttribute('data-state', 'waiting');
+  await page.getByTestId('text-input-0').fill('សួស');
+  await page.getByTestId('text-input-0').pressSequentially('្តី');
+  await expect(page.getByTestId('text-input-0')).toBeFocused();
+  // A style sets the font and the reference height.
+  await page.getByTestId('text-preset-0').selectOption('small');
+  await expect(page.getByTestId('text-stage')).toContainText('“ក” = 60 mm');
   await expect(page.getByTestId('ref-bar')).toBeVisible();
-  await page.getByTestId('text-next-2').click();
 
-  await page.getByTestId('text-preview-ok').click();
-  await page.getByTestId('text-convert').click();
-  await expect(page.getByTestId('text-step-4')).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
-  await expect(page.getByTestId('text-stats')).toBeVisible();
+  await page.getByTestId('text-convert-all').click();
+  await expect(page.getByTestId('text-step-2')).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
+  await expect(page.getByTestId('text-stats-0')).toBeVisible();
   await expect(page.getByTestId('text-curves')).toBeVisible();
-  const ref = parseFloat(await page.getByTestId('text-ref').innerText());
+  const ref = parseFloat(await page.getByTestId('text-ref-0').innerText());
   expect(Math.abs(ref - 60)).toBeLessThan(1);
-  expect(+(await page.getByTestId('text-pieces').innerText())).toBeGreaterThan(1);
+  expect(+(await page.getByTestId('text-pieces-0').innerText())).toBeGreaterThan(1);
 
-  await page.getByTestId('text-accept').click();
-  await expect(page.getByTestId('text-step-5')).toHaveAttribute('data-state', 'done');
-  const [svg] = await Promise.all([page.waitForEvent('download'), page.getByTestId('text-svg').click()]);
+  const [svg] = await Promise.all([page.waitForEvent('download'), page.getByTestId('text-row-svg-0').click()]);
   expect(svg.suggestedFilename()).toBe('khmer-text-60mm.svg');
-  await page.getByTestId('text-add').click();
+  await page.getByTestId('text-add-all').click();
   await expect(page.getByTestId('toast')).toContainText('Added');
   await expect(page.getByTestId('text-modal')).toHaveCount(0);
   // The pieces go to Nest & Cut, with the nesting section open.

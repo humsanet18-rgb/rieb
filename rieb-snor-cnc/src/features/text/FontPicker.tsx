@@ -3,7 +3,7 @@ import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { useStore } from '../../stores/store';
 import { uiStore } from '../../stores/ui-store';
-import { ensureFace } from './render';
+import { ensureFace, type FontChoice } from './render';
 import { addFontFile, editText, fontOf, readLocalFonts, textStore } from './text-store';
 
 const GROUPS = ['bundled', 'local', 'system', 'file'] as const;
@@ -12,11 +12,10 @@ const GROUPS = ['bundled', 'local', 'system', 'file'] as const;
 export const openFontStudio = () => uiStore.patch({ dialog: { design: 'fonts' } });
 
 /**
- * The style that shows text in the chosen font, for the text and reference-letter boxes. Lazily loaded fonts are
- * added to the page first; until then the box keeps the interface font.
+ * The style that shows text in a font, for the text and reference-letter boxes. Lazily loaded fonts are added to the
+ * page first; until then the box keeps the interface font.
  */
-export function useTextFontStyle(): CSSProperties | undefined {
-  const font = useStore(textStore, s => fontOf(s));
+export function useFontStyle(font: FontChoice | null | undefined): CSSProperties | undefined {
   const [ready, setReady] = useState<string | null>(null);
   useEffect(() => {
     if (!font) return;
@@ -28,17 +27,26 @@ export function useTextFontStyle(): CSSProperties | undefined {
   return { fontFamily: `"${font.family}", var(--sans)`, fontWeight: font.weight };
 }
 
+/** The same for the font chosen in the Text tool. */
+export const useTextFontStyle = (): CSSProperties | undefined => useFontStyle(useStore(textStore, s => fontOf(s)));
+
 /**
  * The font list, grouped by where each font comes from, with buttons to read this computer's fonts and to load a
- * font file. `compact` is the property-bar version: the list only.
+ * font file. `compact` is the property-bar version: the list only. It sets the Text tool's font, unless given a
+ * `value` and `onChange` of its own (`missing` is then what to show for a font that is not on the list).
  */
-export function FontPicker({ id, testId, compact, browse }: { id?: string; testId: string; compact?: boolean; browse?: boolean }) {
+export function FontPicker({ id, testId, compact, browse, value, onChange, missing }: {
+  id?: string; testId: string; compact?: boolean; browse?: boolean; value?: string; onChange?: (id: string) => void; missing?: string;
+}) {
   const { t } = useT();
-  const fonts = useStore(textStore, s => s.fonts), fontId = useStore(textStore, s => s.fontId);
+  const fonts = useStore(textStore, s => s.fonts), current = useStore(textStore, s => s.fontId);
+  const fontId = value ?? current;
   const input = useRef<HTMLInputElement>(null);
   const groups = GROUPS.map(src => ({ src, list: fonts.filter(f => f.source === src) })).filter(g => g.list.length);
   const select = (
-    <select id={id} value={fontId} onChange={e => editText({ fontId: e.target.value })} data-testid={testId}>
+    <select id={id} value={fontId} onChange={e => (onChange ? onChange(e.target.value) : editText({ fontId: e.target.value }))} data-testid={testId}>
+      {/* Without this the browser would show the first font on the list as if it were the one in use. */}
+      {missing && !fonts.some(f => f.id === fontId) && <option value={fontId} disabled>{missing}</option>}
       {groups.map(g => (
         <optgroup key={g.src} label={t(`text.font.${g.src}` as Key)}>
           {g.list.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}

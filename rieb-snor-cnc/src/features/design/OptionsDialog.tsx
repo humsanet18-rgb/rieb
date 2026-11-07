@@ -38,7 +38,7 @@ function WorkspaceOptions() {
         options={[{ value: 'km', label: 'ខ្មែរ' }, { value: 'en', label: 'English' }]} />
       <SelectField label={t('settings.theme')} value={theme} testId="opts-theme" onChange={v => { uiStore.patch({ theme: v }); savePrefs(); }}
         options={[{ value: 'light', label: t('nav.light') }, { value: 'dark', label: t('nav.dark') }]} />
-      <div className="field">
+      <div className="field wide">
         <label htmlFor="opts-unit">{t('units.label')}</label>
         <select id="opts-unit" value={unit} onChange={e => setUnit(e.target.value as LengthUnit)} data-testid="opts-unit">
           <option value="mm">{t('units.mm')}</option><option value="cm">{t('units.cm')}</option>

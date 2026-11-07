@@ -334,6 +334,31 @@ textarea { resize: vertical; }
 .font-sample { padding: 8px 12px; font-size: 26px; line-height: 1.9; background: var(--panel-2); border-radius: var(--radius-sm); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ref-explain { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; background: var(--accent-soft); color: var(--ink); border-radius: var(--radius-sm); font-size: 12.5px; line-height: 1.6; }
 .ref-explain .icon { color: var(--accent); margin-top: 2px; }
+/* The rows and styles of the Khmer text window. */
+.text-rows, .review-rows, .preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.text-row { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.text-row-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.text-row .khmer-input { min-height: 0; }
+.text-row-tools { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.text-row-tools select { flex: 1; min-width: 0; }
+.review-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; background: var(--panel-2); border-radius: var(--radius-sm); }
+.review-head { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.review-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.7; }
+.review-title b { font-size: 15px; font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-title small { font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.presets-toggle { width: 100%; min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); font-size: 13px; text-align: left; }
+.presets-toggle > span { flex: 1; min-width: 0; }
+.presets-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.preset-list { width: 100%; gap: 6px; }
+.preset-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.preset-head { display: flex; align-items: center; min-width: 0; }
+.preset-head .icon-btn { width: 30px; height: 30px; }
+.preset-open { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 2px 4px; background: none; border: 0; color: var(--ink); line-height: 1.6; text-align: left; }
+.preset-open b, .preset-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preset-open b { font-size: 13px; }
+.preset-open small { font-size: 12px; color: var(--ink-2); }
+.preset-form { display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+.stage-missing { fill: var(--warn); font-family: var(--sans); }
 .stage-mode { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 0 6px; }
 .stage-mode.ok { color: var(--ok); }
 .stage-dims { gap: 6px; color: var(--ink-2); padding: 0 6px; }
@@ -633,9 +658,12 @@ button.stat-card:hover { border-color: var(--accent-line); }
 .tt-method.ok { color: var(--ok); }
 .tt-method.warn { color: var(--warn); }
 .tt-method .icon { flex: none; margin-top: 2px; }
-.tt-stats { grid-template-columns: 1fr 1fr 1fr; padding: 8px 10px; background: var(--panel-2); border-radius: var(--radius-sm); font-size: 12.5px; }
+.tt-stats { grid-template-columns: 1fr 1fr; padding: 8px 10px; background: var(--panel-2); border-radius: var(--radius-sm); font-size: 12.5px; }
 .tt-stats dt { color: var(--ink-2); }
 .tt-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The overall size is the widest value; it gets its own row so it never breaks between width and height. */
+.tt-stats > div:first-child { grid-column: 1 / -1; }
+.tt-stats > div:first-child dd { white-space: nowrap; }
 .props-kind { font-size: 12.5px; }
 .field-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .btn-field { justify-content: flex-end; }

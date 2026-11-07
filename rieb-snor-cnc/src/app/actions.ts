@@ -4,6 +4,8 @@ import { toTAP } from '../engines/gcode-engine/tap';
 import { hasBlocking } from '../engines/toolpath-engine/validate';
 import { cornerZones, expandPieces, layoutFromKeep, layoutFromNest, nestingStart, sheetItems } from '../features/nesting/model';
 import { importFile } from '../features/svg-import/import';
+import { resetBatch } from '../features/text/batch-store';
+import { resetTextForDocument } from '../features/text/text-store';
 import { cleanBaseName, saveFile, sheetFileName, tapDate } from '../services/download';
 import { JobCancelled, startJob, type RunningJob } from '../services/engine-client';
 import { toProjectFile } from '../services/project-io';
@@ -236,7 +238,11 @@ export async function createProject(): Promise<boolean> {
 export async function freshDocument(): Promise<boolean> {
   const s = projectStore.get(), p = s.project;
   const empty = s.pristine && !p.designs.length && !(p.document?.layers ?? []).some(l => l.items.length > 0);
-  return empty || createDocument(await nextDocumentName());
+  if (!empty) return createDocument(await nextDocumentName());
+  // No document switch here, so nothing else clears text typed earlier: new work must not start with it.
+  resetTextForDocument();
+  resetBatch();
+  return true;
 }
 
 /** File → Save. Everything is saved as it changes; this writes now and says so. */
