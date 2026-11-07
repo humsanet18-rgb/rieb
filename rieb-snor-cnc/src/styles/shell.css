@@ -110,6 +110,8 @@ button.pb-chip:hover { border-color: var(--accent); color: var(--ink); }
 .ins-heading h2 { font-size: 13.5px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ins-heading p { font-size: 12px; line-height: 1.45; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ins-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* A sticky action bar (Convert to curves) sits at the bottom: a field brought into view by Tab must land above it. */
+.ins-scroll:has(.props-actions) { scroll-padding-bottom: 72px; }
 .ins-scroll > .card, .ins-scroll > .notice { margin: 10px 12px; }
 .ins-scroll > .ins-note { padding: 10px 14px; }
 .ins-section { border-bottom: 1px solid var(--line); }
@@ -192,6 +194,8 @@ button.pb-chip:hover { border-color: var(--accent); color: var(--ink); }
 .start-current { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 10px; text-align: left; color: var(--ink); }
 .start-current:hover { border-color: var(--accent); }
 .start-doc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; }
+/* With a real basis the labels wrap to their own row on a phone instead of squeezing the document's name to "N…". */
+.start-current .start-doc-text { flex-basis: 160px; }
 .start-doc-text b { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .start-doc-text small { font-size: 12px; color: var(--ink-2); }
 .start-continue { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; font-size: 13px; }

@@ -633,9 +633,12 @@ button.stat-card:hover { border-color: var(--accent-line); }
 .tt-method.ok { color: var(--ok); }
 .tt-method.warn { color: var(--warn); }
 .tt-method .icon { flex: none; margin-top: 2px; }
-.tt-stats { grid-template-columns: 1fr 1fr 1fr; padding: 8px 10px; background: var(--panel-2); border-radius: var(--radius-sm); font-size: 12.5px; }
+.tt-stats { grid-template-columns: 1fr 1fr; padding: 8px 10px; background: var(--panel-2); border-radius: var(--radius-sm); font-size: 12.5px; }
 .tt-stats dt { color: var(--ink-2); }
 .tt-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The overall size is the widest value; it gets its own row so it never breaks between width and height. */
+.tt-stats > div:first-child { grid-column: 1 / -1; }
+.tt-stats > div:first-child dd { white-space: nowrap; }
 .props-kind { font-size: 12.5px; }
 .field-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .btn-field { justify-content: flex-end; }
