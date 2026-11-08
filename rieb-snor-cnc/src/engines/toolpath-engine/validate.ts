@@ -43,7 +43,7 @@ export interface SheetCheck {
 /** Every contour vertex must lie on the stroke; a spatial hash keeps this linear in path size. */
 function missingVertices(items: PlacedItem[], path: Polygon): number {
   const size = 8, grid = new Map<number, number[]>();
-  const key = (x: number, y: number) => Math.floor(x / size) * 100003 + Math.floor(y / size);
+  const cell = (cx: number, cy: number) => cx * 100003 + cy, key = (x: number, y: number) => cell(Math.floor(x / size), Math.floor(y / size));
   const add = (k: number, i: number) => { const l = grid.get(k); if (l) { if (l[l.length - 1] !== i) l.push(i); } else grid.set(k, [i]); };
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (size / 2)) + 1;
@@ -51,9 +51,12 @@ function missingVertices(items: PlacedItem[], path: Polygon): number {
   }
   let missing = 0;
   for (const it of items) for (const c of [...it.outers, ...it.holes]) for (const q of c) {
+    // The cell the point is in, and the eight around it. Stepping by whole cells, not by `size` mm and rounding again:
+    // 31.999999999999996 + 8 is 40 in floating point, which would skip the cell above (the one from 32 to 40).
+    const cx = Math.floor(q[0] / size), cy = Math.floor(q[1] / size);
     let on = false;
     for (let dx = -1; dx <= 1 && !on; dx++) for (let dy = -1; dy <= 1 && !on; dy++) {
-      for (const i of grid.get(key(q[0] + dx * size, q[1] + dy * size)) ?? []) {
+      for (const i of grid.get(cell(cx + dx, cy + dy)) ?? []) {
         if (pointSegDistance(q, path[i - 1], path[i]) <= PATH_TOL) { on = true; break; }
       }
     }

@@ -100,6 +100,13 @@ test('shows the path, bridges, zones and playback on the canvas', async ({ page 
   await expect(page.getByTestId('toolpath')).toHaveAttribute('d', /^M/);
   await expect(page.getByTestId('bridges')).toHaveAttribute('d', /^M/);
   await expect(page.getByTestId('start')).toBeVisible();
+  // The start box is drawn at its own size: a page style of the same name once stretched it across the whole canvas.
+  const scale = await page.evaluate(() => ['start', 'sheet-rect'].map(id => {
+    const el = document.querySelector(`[data-testid="${id}"]`)!;
+    return el.getBoundingClientRect().width / Number(el.getAttribute('width'));
+  }));
+  expect(scale[0] / scale[1]).toBeGreaterThan(0.7);
+  expect(scale[0] / scale[1]).toBeLessThan(1.6);
   await page.getByTestId('zoom-in').click();
   await expect(page.getByTestId('zoom')).not.toHaveText('100%');
   const box = await page.getByTestId('canvas').boundingBox();

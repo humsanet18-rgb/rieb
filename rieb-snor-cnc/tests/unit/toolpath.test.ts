@@ -115,6 +115,15 @@ describe('sheet validation catches each fault (negative cases)', () => {
     const c = good(); c.stroke = { ...c.stroke, path: c.stroke.path.slice(0, 8).concat([c.stroke.path[0]]) };
     expect(codes(c)).toContain('contour-missing');
   });
+  it('finds a contour point on the path when it lies a rounding error below a grid line', () => {
+    // 32 less its last bit, as a row's arithmetic can leave it; the path is rounded to exactly 32. In floating point
+    // 31.999999999999996 + 8 is 40, so looking one cell up by adding 8 mm skipped the cell the path is in.
+    // A flat piece, so all of the path stays between 32 and 40 and nothing else reaches the cells around its top corners.
+    const y = 31.999999999999996, c = check([item([[[100, y], [150, y], [150, 38], [100, 38]]])]);
+    c.stroke = { ...c.stroke, path: [[100, 32], [150, 32], [150, 38], [100, 38], [100, 32]] };
+    expect(y + 8).toBe(40);
+    expect(codes(c)).not.toContain('contour-missing');
+  });
   it('unlinked contour', () => {
     const c = good(); c.stroke = { ...c.stroke, unlinked: 1 };
     expect(codes(c)).toContain('unlinked');
