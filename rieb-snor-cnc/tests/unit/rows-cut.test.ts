@@ -3,6 +3,7 @@ import { bboxOf, contourDistance } from '../../src/engines/geometry-engine/geome
 import { arrangeRows, type RowOptions } from '../../src/engines/nesting-engine/rows';
 import type { NestResult, Placement } from '../../src/engines/nesting-engine/nest';
 import { buildCut, cutGroups, cutRows, retraceLength } from '../../src/engines/toolpath-engine/cut';
+import { clearanceFor } from '../../src/engines/toolpath-engine/clearance';
 import { buildStroke, pathLength } from '../../src/engines/toolpath-engine/stroke';
 import { nodeAt, pieceVisits } from '../../src/features/editor/motion';
 import { cumulativeLengths } from '../../src/features/preview/view';
@@ -192,6 +193,8 @@ const grid = (rows: number, cols: number) => {
   return items;
 };
 const cut = (o: Partial<CutOptions> = {}): CutOptions => ({ order: 'rows', returnHome: true, ...o });
+// The distance the app keeps between a move and the letters at the 5 mm gap the checks use.
+const CLEAR = clearanceFor(5);
 
 describe('cutting order', () => {
   it('leaves the shortest order exactly as before', () => {
@@ -200,7 +203,7 @@ describe('cutting order', () => {
   });
 
   it('finishes every piece of a row before going down to the next', () => {
-    const items = grid(4, 5), stroke = buildCut(items, start, [], cut());
+    const items = grid(4, 5), stroke = buildCut(items, start, [], cut(), CLEAR);
     expect(stroke.unlinked).toBe(0);
     for (let row = 0; row < 3; row++) {
       const done = Math.max(...items.slice(row * 5, row * 5 + 5).map(i => lastVisit(stroke.path, i)));
@@ -210,13 +213,13 @@ describe('cutting order', () => {
   });
 
   it('gives a path the validator accepts, and comes home by default', () => {
-    const items = grid(3, 4), stroke = buildCut(items, start, [], cut());
+    const items = grid(3, 4), stroke = buildCut(items, start, [], cut(), CLEAR);
     expect(check(items, stroke).filter(i => i.severity !== 'info')).toEqual([]);
     expect(stroke.path[stroke.path.length - 1]).toEqual(stroke.path[0]);
   });
 
   it('may end at the last piece, which is shorter and not reported as open', () => {
-    const items = grid(3, 4), home = buildCut(items, start, [], cut()), open = buildCut(items, start, [], cut({ returnHome: false }));
+    const items = grid(3, 4), home = buildCut(items, start, [], cut(), CLEAR), open = buildCut(items, start, [], cut({ returnHome: false }), CLEAR);
     expect(pathLength(open.path)).toBeLessThan(pathLength(home.path));
     const last = open.path[open.path.length - 1];
     expect(Math.hypot(last[0] - open.path[0][0], last[1] - open.path[0][1])).toBeGreaterThan(1);
@@ -226,7 +229,7 @@ describe('cutting order', () => {
 
   it('never makes a new cut through a letter between rows', () => {
     const parts = partsOf(readSample('block-letters.svg')), r = arrangeRows(parts, options());
-    const items = itemsOf(parts, r.sheets[0]), stroke = buildCut(items, start, [], cut());
+    const items = itemsOf(parts, r.sheets[0]), stroke = buildCut(items, start, [], cut(), CLEAR);
     expect(stroke.unlinked).toBe(0);
     expect(check(items, stroke).filter(i => i.severity !== 'info').map(i => i.code)).toEqual([]);
   });
@@ -237,7 +240,7 @@ describe('cutting order', () => {
     expect(cutGroups(items, 'columns')).toEqual([[0, 3], [1, 4], [2, 5]]);
     expect(cutGroups(items, 'snake')).toEqual([[0], [1], [2], [5], [4], [3]]);
     for (const order of ['columns', 'snake'] as const) {
-      const stroke = buildCut(items, start, [], cut({ order }));
+      const stroke = buildCut(items, start, [], cut({ order }), CLEAR);
       expect(stroke.order).toHaveLength(6);
       expect(check(items, stroke).filter(i => i.severity !== 'info')).toEqual([]);
     }
@@ -247,7 +250,7 @@ describe('cutting order', () => {
     const ring: PlacedItem = { outers: [box(40, 40, 200, 200)], holes: [box(90, 90, 100, 100)], area: 30000 };
     const island = placed(rectPart(40, 40, 120, 120)), right = placed(rectPart(100, 100, 300, 300));
     expect(cutGroups([ring, right, island], 'rows')).toEqual([[0, 2], [1]]);
-    const items = [ring, right, island], stroke = buildCut(items, start, [], cut());
+    const items = [ring, right, island], stroke = buildCut(items, start, [], cut(), CLEAR);
     expect(check(items, stroke).filter(i => i.severity === 'error')).toEqual([]);
   });
 
@@ -257,7 +260,7 @@ describe('cutting order', () => {
     expect(cutRows(items, 'columns')).toEqual([[0, 3], [1, 4], [2, 5]]);
     expect(cutRows(items, 'snake')).toEqual([[0, 1, 2], [5, 4, 3]]);
     for (const order of ['rows', 'columns', 'snake'] as const) {
-      const stroke = buildCut(items, start, [], cut({ order }));
+      const stroke = buildCut(items, start, [], cut({ order }), CLEAR);
       expect(stroke.rows).toEqual(cutRows(items, order));
       // The wire reaches every piece of a row before any piece of the next row.
       const rowOf = new Map(stroke.rows!.flatMap((r, n) => r.map(i => [i, n] as const)));
@@ -279,7 +282,7 @@ describe('cutting order', () => {
     const parts = partsOf(job!), r = arrangeRows(parts, options({ startBox: { x: 0, y: 0, w: 28, h: 26 }, zones: [{ x: 0, y: 430, w: 150, h: 50 }, { x: 950, y: 430, w: 50, h: 50 }] }));
     expect(r.unplaced).toEqual([]);
     for (const sheet of r.sheets) {
-      const items = itemsOf(parts, sheet), stroke = buildCut(items, start, [], cut());
+      const items = itemsOf(parts, sheet), stroke = buildCut(items, start, [], cut(), CLEAR);
       expect(stroke.unlinked).toBe(0);
       expect(check(items, stroke).filter(i => i.severity === 'error')).toEqual([]);
     }
@@ -288,7 +291,7 @@ describe('cutting order', () => {
 
 describe('editor motion', () => {
   it('finds each piece in cutting order, and which piece the wire is on', () => {
-    const items = grid(2, 3), stroke = buildCut(items, start, [], cut()), m = pieceVisits(stroke.path, items);
+    const items = grid(2, 3), stroke = buildCut(items, start, [], cut(), CLEAR), m = pieceVisits(stroke.path, items);
     expect(m.visits.slice(0, 3).map(v => v.piece).sort()).toEqual([0, 1, 2]);
     expect(m.visits.slice(3).map(v => v.piece).sort()).toEqual([3, 4, 5]);
     expect(m.pieceAt).toHaveLength(stroke.path.length);

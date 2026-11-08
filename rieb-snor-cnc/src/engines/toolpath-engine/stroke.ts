@@ -1,22 +1,38 @@
 import type { BBox, PlacedItem, Point, Polygon, Rect, StartSpec, Stroke } from '../../types/geometry';
-import { bboxOf, boxGap, densify, pointInPoly, segHitsRect } from '../geometry-engine/geometry';
+import { bboxOf, boxGap, densify, pointInPoly } from '../geometry-engine/geometry';
+import { blockedBy, clearMove, fieldOf, type Field } from './clearance';
 
 const DENSIFY = 2.5; // mm max spacing on contours used for bridge search
+/** How much longer, in mm, a link that keeps its distance from the pieces may be and still be preferred. */
+const CLOSE = 1000;
 
 interface Node { pts: Polygon; part: number; hole: boolean; bbox: BBox }
-interface Link { a: number; b: number; d: number; ia: number; ib: number }
+/** `open`: the nearest link cuts into a piece and no clear one has been looked for yet, so `d` is only a lower bound. */
+interface Link { a: number; b: number; d: number; ia: number; ib: number; open?: boolean }
 
-function nearestPair(A: Node, B: Node, blocked?: (p: Point, q: Point) => boolean) {
+function nearestPair(A: Node, B: Node) {
   let best = Infinity, ia = 0, ib = 0;
   const P = A.pts, Q = B.pts;
   for (let i = 0; i < P.length; i++) {
     const x = P[i][0], y = P[i][1];
     for (let j = 0; j < Q.length; j++) {
       const dx = x - Q[j][0], dy = y - Q[j][1], d = dx * dx + dy * dy;
-      if (d < best && !(blocked && blocked(P[i], Q[j]))) { best = d; ia = i; ib = j; }
+      if (d < best) { best = d; ia = i; ib = j; }
     }
   }
   return { d: Math.sqrt(best), ia, ib };
+}
+
+/** The shortest link between two outlines that cuts into no piece and no zone, or null when every one tried does. */
+function clearPair(A: Node, B: Node, clear: (p: Point, q: Point) => boolean) {
+  // Every few millimetres along each outline is plenty to find a way between two pieces.
+  const sub = (P: Polygon) => { const step = Math.max(1, Math.ceil(P.length / 400)); return P.map((_, i) => i).filter(i => i % step === 0); };
+  const ip = sub(A.pts), iq = sub(B.pts);
+  // About 1600 candidates in all: a single start point (where the wire begins) tries that many ends on its own.
+  const m = clearMove(ip.map(i => A.pts[i]), () => 0, iq.map(j => B.pts[j]), clear, Math.max(4, Math.ceil(1600 / ip.length)));
+  if (!m) return null;
+  const ia = ip[m.i], ib = iq[m.j];
+  return { d: Math.hypot(A.pts[ia][0] - B.pts[ib][0], A.pts[ia][1] - B.pts[ib][1]), ia, ib };
 }
 
 export function simplifyPath(path: Polygon): Polygon {
@@ -46,8 +62,10 @@ export const pathLength = (p: Polygon): number => {
 /**
  * The wire cannot lift, so every contour is linked into one tree (shortest links first)
  * and the tree is walked as a single continuous stroke that crosses each link twice.
+ * Each link is a cut too, so none may run through a piece: `field` holds every piece on the sheet, also the ones this
+ * stroke does not cut (other rows), and a link that would cut one is replaced by the shortest one that does not.
  */
-export function buildStroke(items: PlacedItem[], start: StartSpec, zones: Rect[] = []): Stroke {
+export function buildStroke(items: PlacedItem[], start: StartSpec, zones: Rect[] = [], field: Field = fieldOf(items, zones)): Stroke {
   const nodes: Node[] = [];
   const rootPts: Polygon = 'box' in start
     ? [[start.box.x, start.box.y], [start.box.x + start.box.w, start.box.y], [start.box.x + start.box.w, start.box.y + start.box.h], [start.box.x, start.box.y + start.box.h]]
@@ -68,21 +86,29 @@ export function buildStroke(items: PlacedItem[], start: StartSpec, zones: Rect[]
     return hole.part === other.part || (other.pts.length > 1 && pointInPoly(other.pts[0], hole.pts));
   };
   const cache = new Map<number, Link>();
-  const crossesZone = (p: Point, q: Point) => zones.some(z => segHitsRect(p, q, z));
+  // A link should keep its distance from every piece; one that only avoids cutting them is the fallback.
+  const safe = (p: Point, q: Point) => blockedBy(p, q, field, { clear: field.clear }) === -1;
+  const clear = (p: Point, q: Point) => blockedBy(p, q, field) === -1;
   const pairOf = (a: number, b: number): Link => {
     const lo = Math.min(a, b), hi = Math.max(a, b), k = lo * N + hi;
     let link = cache.get(k);
     if (!link) {
-      let r = nearestPair(nodes[lo], nodes[hi]);
-      if (zones.length && crossesZone(nodes[lo].pts[r.ia], nodes[hi].pts[r.ib])) {
-        const around = nearestPair(nodes[lo], nodes[hi], crossesZone);
-        // A link that must cross a corner stays only as the very last resort.
-        r = isFinite(around.d) ? around : { d: r.d + 1e6, ia: r.ia, ib: r.ib };
-      }
-      link = { a: lo, b: hi, d: r.d, ia: r.ia, ib: r.ib };
+      const r = nearestPair(nodes[lo], nodes[hi]);
+      link = { a: lo, b: hi, d: r.d, ia: r.ia, ib: r.ib, open: !safe(nodes[lo].pts[r.ia], nodes[hi].pts[r.ib]) };
       cache.set(k, link);
     }
     return link;
+  };
+  // Looking for the way around is the slow part, so it is done only for a link that would be chosen.
+  const settle = (link: Link) => {
+    const A = nodes[link.a], B = nodes[link.b];
+    const r = clearPair(A, B, safe), close = r || !field.clear ? null : clearPair(A, B, clear);
+    if (r) Object.assign(link, r);
+    // One that passes close to a piece is taken only when no safe one is a metre shorter (the export check warns of it);
+    // one that must cut through a piece or a corner only as the very last resort (the export check refuses it).
+    else if (close) Object.assign(link, close, { d: close.d + CLOSE });
+    else link.d += 1e6;
+    link.open = false;
   };
   // Boruvka: each component takes its true nearest neighbour, using bbox gaps to skip far pairs.
   const links: Link[] = [];
@@ -105,6 +131,8 @@ export function buildStroke(items: PlacedItem[], start: StartSpec, zones: Rect[]
     }
     if (!bestOf.size) break;
     for (const pr of bestOf.values()) {
+      // Its real length is longer than it looked: the component chooses again next round, with the true length.
+      if (pr.open) { settle(pr); continue; }
       const ra = find(pr.a), rb = find(pr.b);
       if (ra !== rb) { uf[ra] = rb; links.push(pr); comps--; }
     }

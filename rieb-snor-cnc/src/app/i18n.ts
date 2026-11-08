@@ -296,7 +296,7 @@ const validationIssues: Record<Lang, ValidationText> = {
     'contour-missing': 'Some contour points are not on the cutting path.', 'clamp-collision': 'The wire path enters a clamp zone. The head could hit a clamp.', 'clamp-piece': 'A piece sits in a clamp zone.',
     'start-outside': 'The start point is outside the sheet.', 'start-in-zone': 'The start box is inside a clamp zone.', 'start-mismatch': 'The path does not begin at the start point.', 'path-open': 'The path does not return to its start.',
     'overlap': 'Pieces overlap.', 'gap-violation': 'Pieces are closer than the gap (closest {detail} mm).', 'margin-violation': 'Pieces are inside the edge margin.',
-    'bridge-crosses': 'A bridge cuts through another piece.', 'long-bridge': 'A long bridge of {detail} mm joins two areas.', 'profile-feed': 'Feed F must be above zero.', 'profile-power': 'Heat S must be zero or more.',
+    'bridge-crosses': 'A move between two cuts runs through a piece and would cut it apart. Choose another cut order or move the pieces apart.', 'bridge-close': 'A move between two cuts passes within {detail} mm of a piece; the hot wire may melt a mark into it. Move the pieces further apart or choose another cut order.', 'long-bridge': 'A long bridge of {detail} mm joins two areas.', 'profile-feed': 'Feed F must be above zero.', 'profile-power': 'Heat S must be zero or more.',
     'profile-name': 'The machine profile has no name.', 'exceeds-travel': 'The path ({detail}) is larger than the machine travel.', 'tap-format': 'The TAP file failed its format check ({detail}).', 'tap-mismatch': 'The TAP file does not match the preview ({detail}).',
     'unplaced': 'Pieces did not fit on the sheet and are not in this layout.'
   },
@@ -305,7 +305,7 @@ const validationIssues: Record<Lang, ValidationText> = {
     'contour-missing': 'មានចំណុចខ្សែកាត់មិននៅលើផ្លូវលួស។', 'clamp-collision': 'ផ្លូវលួសចូលកែងទុកទំនេរ។ ក្បាលម៉ាស៊ីនអាចបុកឧបករណ៍គៀប។', 'clamp-piece': 'មានដុំស្នោនៅក្នុងកែងទុកទំនេរ។',
     'start-outside': 'ចំណុចចាប់ផ្តើមនៅក្រៅសន្លឹក។', 'start-in-zone': 'ប្រអប់ចាប់ផ្តើមនៅក្នុងកែងទុកទំនេរ។', 'start-mismatch': 'ផ្លូវលួសមិនចាប់ផ្តើមពីចំណុចចាប់ផ្តើម។', 'path-open': 'ផ្លូវលួសមិនត្រឡប់មកចំណុចដើមវិញ។',
     'overlap': 'ដុំស្នោត្រួតគ្នា។', 'gap-violation': 'ដុំស្នោនៅជិតជាងចន្លោះដែលកំណត់ (ជិតបំផុត {detail} mm)។', 'margin-violation': 'ដុំស្នោនៅក្នុងគែមទុក។',
-    'bridge-crosses': 'ខ្សែភ្ជាប់កាត់ឆ្លងដុំស្នោផ្សេង។', 'long-bridge': 'មានខ្សែភ្ជាប់វែង {detail} mm រវាងពីរតំបន់។', 'profile-feed': 'ល្បឿន F ត្រូវធំជាងសូន្យ។', 'profile-power': 'កម្តៅ S ត្រូវស្មើសូន្យ ឬធំជាង។',
+    'bridge-crosses': 'ខ្សែភ្ជាប់រវាងការកាត់ពីរ រត់ជាន់ដុំស្នោមួយ ហើយនឹងកាត់អក្សរនោះដាច់។ សូមប្ដូរលំដាប់កាត់ ឬរំកិលដុំស្នោឱ្យឃ្លាតពីគ្នា។', 'bridge-close': 'ខ្សែភ្ជាប់រវាងការកាត់ពីរ រត់ជិតដុំស្នោក្រោម {detail} mm ខ្សែក្តៅអាចរលាយជាស្នាមលើអក្សរ។ សូមរំកិលដុំស្នោឱ្យឃ្លាតពីគ្នា ឬប្ដូរលំដាប់កាត់។', 'long-bridge': 'មានខ្សែភ្ជាប់វែង {detail} mm រវាងពីរតំបន់។', 'profile-feed': 'ល្បឿន F ត្រូវធំជាងសូន្យ។', 'profile-power': 'កម្តៅ S ត្រូវស្មើសូន្យ ឬធំជាង។',
     'profile-name': 'ប្រវត្តិរូបម៉ាស៊ីនគ្មានឈ្មោះ។', 'exceeds-travel': 'ផ្លូវកាត់ ({detail}) ធំជាងចម្ងាយម៉ាស៊ីន។', 'tap-format': 'ឯកសារ TAP មិនជាប់ការពិនិត្យទម្រង់ ({detail})។', 'tap-mismatch': 'ឯកសារ TAP មិនត្រូវនឹងប្លង់ ({detail})។',
     'unplaced': 'មានដុំស្នោដាក់លើសន្លឹកមិនបាន ហើយមិននៅក្នុងប្លង់នេះទេ។'
   }

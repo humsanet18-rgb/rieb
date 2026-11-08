@@ -1,12 +1,13 @@
 import type { PlacedItem, Point, Polygon, Rect, StartSpec, Stroke } from '../../types/geometry';
 import type { MachineProfile, NestMode } from '../../types/project';
 import { parseTap } from '../gcode-engine/tap';
-import { bboxOf, boxGap, contourDistance, pointInPoly, pointSegDistance, segCross, segHitsRect } from '../geometry-engine/geometry';
+import { bboxOf, boxGap, contourDistance, pointInPoly, pointSegDistance, segHitsRect } from '../geometry-engine/geometry';
+import { blockedBy, clearanceFor, fieldOf } from './clearance';
 
 export type ValidationCode =
   | 'path-empty' | 'nan' | 'out-of-bounds' | 'unlinked' | 'contour-missing' | 'clamp-collision' | 'clamp-piece'
   | 'start-outside' | 'start-in-zone' | 'start-mismatch' | 'path-open' | 'overlap' | 'gap-violation' | 'margin-violation'
-  | 'bridge-crosses' | 'long-bridge' | 'profile-feed' | 'profile-power' | 'profile-name' | 'exceeds-travel'
+  | 'bridge-crosses' | 'bridge-close' | 'long-bridge' | 'profile-feed' | 'profile-power' | 'profile-name' | 'exceeds-travel'
   | 'tap-format' | 'tap-mismatch' | 'unplaced';
 
 export type ValidationSeverity = 'error' | 'warning' | 'info';
@@ -25,7 +26,7 @@ const SEVERITY: Record<ValidationCode, ValidationSeverity> = {
   'path-empty': 'error', 'nan': 'error', 'out-of-bounds': 'error', 'unlinked': 'error', 'contour-missing': 'error',
   'clamp-collision': 'error', 'clamp-piece': 'error', 'start-outside': 'error', 'start-in-zone': 'error', 'start-mismatch': 'error',
   'path-open': 'warning', 'overlap': 'error', 'gap-violation': 'warning', 'margin-violation': 'warning',
-  'bridge-crosses': 'warning', 'long-bridge': 'info', 'profile-feed': 'error', 'profile-power': 'error', 'profile-name': 'warning',
+  'bridge-crosses': 'error', 'bridge-close': 'warning', 'long-bridge': 'info', 'profile-feed': 'error', 'profile-power': 'error', 'profile-name': 'warning',
   'exceeds-travel': 'error', 'tap-format': 'error', 'tap-mismatch': 'error', 'unplaced': 'warning'
 };
 
@@ -59,11 +60,6 @@ function missingVertices(items: PlacedItem[], path: Polygon): number {
     if (!on) missing++;
   }
   return missing;
-}
-
-function onContour(p: Point, c: Polygon): boolean {
-  for (let i = 0; i < c.length; i++) if (pointSegDistance(p, c[i], c[(i + 1) % c.length]) < PATH_TOL) return true;
-  return false;
 }
 
 export function validateSheet(c: SheetCheck): ValidationIssue[] {
@@ -120,18 +116,19 @@ export function validateSheet(c: SheetCheck): ValidationIssue[] {
     if (near.length) add('margin-violation', near.length, near[0].outers[0][0]);
   }
 
-  let crossing = 0, crossAt: Point | undefined, longest = 0;
-  const contours = items.flatMap(it => [...it.outers, ...it.holes]).map(p => ({ p, box: bboxOf(p) }));
+  // The wire never leaves the foam: a move between two cuts that runs through a piece cuts that letter in two. The same
+  // rule the planner uses; only the slot into a piece's own hole is allowed. Zones are checked on their own above.
+  // Passing closer than the planner's distance does not cut the letter, but the wire's heat can mark it: a warning.
+  let crossing = 0, crossAt: Point | undefined, close = 0, closeAt: Point | undefined, longest = 0;
+  const field = fieldOf(items), clear = clearanceFor(c.gap);
   for (const [a, b] of stroke.bridges) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len > longest) longest = len;
-    const box = { x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) };
-    for (const { p, box: cb } of contours) {
-      if (boxGap(box, cb) > 0 || onContour(a, p) || onContour(b, p)) continue;
-      if (p.some((q, i) => segCross(a, b, q, p[(i + 1) % p.length]))) { crossing++; crossAt ??= a; break; }
-    }
+    if (blockedBy(a, b, field, { zones: false }) >= 0) { crossing++; crossAt ??= a; }
+    else if (blockedBy(a, b, field, { zones: false, clear }) >= 0) { close++; closeAt ??= a; }
   }
   if (crossing) add('bridge-crosses', crossing, crossAt);
+  if (close) add('bridge-close', close, closeAt, clear.toFixed(1));
   if (longest > LONG_BRIDGE) add('long-bridge', 1, undefined, longest.toFixed(0));
   return out;
 }
