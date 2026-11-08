@@ -13,7 +13,6 @@ No Critical issue is open.
 | Medium | Firefox not tested | Windows blocks the test browser here | Run the Firefox suite on another computer |
 | Medium | Real phone and tablet not tested | Sizes were set in a desktop browser | Try it on the workshop's device |
 | Medium | Printing not tested | PDFs were checked on screen only | Print one invoice |
-| Medium | Two tabs on one cutting project: last save wins | Shop records are protected, projects are not | Keep one tab open. Code change R6 |
 | Medium | GitHub Pages sends no security headers | Vercel does | Use Vercel |
 | Medium | Backup file is plain text | It contains customer details | Store it privately |
 | Medium | Old commits contain a customer job name | The public history keeps it. Customer files were never committed | The owner decides whether to rewrite history |
