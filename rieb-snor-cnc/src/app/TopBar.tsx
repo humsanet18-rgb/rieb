@@ -31,7 +31,7 @@ function SaveState() {
   const state = useStore(projectStore, s => s.saveState), error = useStore(projectStore, s => s.saveError), pristine = useStore(projectStore, s => s.pristine);
   const kind = state === 'error' ? (error === 'conflict' ? 'conflict' : 'error') : pristine ? 'new' : state;
   const label = t(`shell.save.${kind}` as Key);
-  const tip = kind === 'error' ? t(error === 'quota' ? 'save.error.quota' : 'save.error.other')
+  const tip = kind === 'error' ? t(error === 'quota' ? 'save.error.quota' : error === 'blocked' ? 'save.error.blocked' : 'save.error.other')
     : kind === 'conflict' ? t('shell.conflict.title') : kind === 'new' ? t('shell.save.new.tip') : t('shell.save.saved.tip');
   return (
     <button type="button" className={'save-state ' + kind} role="status" onClick={() => void saveNow()} data-tip={tip} data-keys="Ctrl+S"
@@ -98,6 +98,9 @@ export function TopBar() {
           <IconButton icon="redo" label={t('nav.redo')} keys="Ctrl+Y" disabled={!canRedo} onClick={redo} testId="redo" />
         </span>
       )}
+      <button type="button" className="top-audit" onClick={() => uiStore.patch({ dialog: { app: 'audit' } })} aria-label={t('audit.title')} data-tip={t('audit.title')} data-testid="top-audit">
+        <Icon name="audit" size={16} /><span className="top-audit-text">{t('audit.button')}</span>
+      </button>
       <button type="button" className="lang" onClick={() => { uiStore.patch({ lang: lang === 'km' ? 'en' : 'km' }); savePrefs(); }} data-testid="lang"
         lang={lang === 'km' ? 'en' : 'km'} data-tip={t('settings.language')}>{t('nav.lang')}</button>
       {work && (

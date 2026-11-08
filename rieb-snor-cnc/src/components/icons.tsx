@@ -22,6 +22,7 @@ const PATHS = {
   rewind: 'M5 5v14M19 5L9 12l10 7z',
   rotate: 'M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14',
+  audit: 'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8.5 13.5l2.5 2.5 4.5-5',
   report: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
   copy: 'M8 8h12v12H8zM4 4h12v3M4 4v12h3',
   upload: 'M12 16V5M7 10l5-5 5 5M4 19h16',
