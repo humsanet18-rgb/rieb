@@ -29,7 +29,7 @@ export function visibleItems(items: string[], advanced: boolean): (Command | '|'
   return out;
 }
 
-const focusItem = (menu: HTMLElement | null, step: number | 'first' | 'last') => {
+export const focusItem = (menu: HTMLElement | null, step: number | 'first' | 'last') => {
   const items = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])') ?? [])];
   if (!items.length) return;
   const at = items.indexOf(document.activeElement as HTMLElement);

@@ -300,3 +300,69 @@ button.pb-chip:hover { border-color: var(--accent); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .ins-chevron, .start-action { transition: none; }
 }
+
+/* ---------- deleting projects: Start rows, the Open window and its Trash ---------- */
+.start-docs li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.start-docs li:last-child { border-bottom: 0; }
+.start-docs li > button:first-child { flex: 1; min-width: 0; border-bottom: 0; }
+.start-docs .start-doc-delete { width: 36px; height: 36px; flex: none; display: inline-grid; place-items: center; padding: 0; color: var(--bad); border-radius: var(--radius-sm); }
+.start-docs .start-doc-delete:hover:not(:disabled) { background: var(--bad-soft); }
+.open-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 6px; }
+.open-tools .grow { flex: 1; }
+.open-tools .select-all { align-items: center; }
+.open-tools .select-all input { margin: 0; }
+.project-list .row-check { width: 18px; height: 18px; margin: 0 4px 0 6px; flex: none; accent-color: var(--accent); }
+.project-list .row-delete:not(:disabled) { background: var(--panel); }
+.project-list .btn.small.danger:hover:not(:disabled) { background: var(--bad-soft); }
+.project-list .btn.small { margin-left: 2px; }
+.trash-item { cursor: default; }
+.row-menu { position: fixed; z-index: 70; min-width: 200px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.menu-item.danger, .menu-item.danger .menu-icon { color: var(--bad); }
+@media (max-width: 599px) {
+  .project-list .row-delete-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .project-list .btn.small { min-width: 36px; min-height: 36px; padding: 0 8px; }
+  .project-list li { flex-wrap: wrap; }
+  .project-list .project-open { flex-basis: calc(100% - 40px); }
+}
+
+/* ---------- system audit: the top bar button and its window ---------- */
+.top-audit { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-weight: 600; font-size: 12.5px; color: var(--ink); flex: none; white-space: nowrap; }
+.top-audit:hover { background: var(--panel); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.audit { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 18px 18px; } /* the large window gives its body no padding of its own */
+.audit-controls, .audit-cat, .audit-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.audit-cat select { width: auto; min-width: 180px; }
+.audit-filters .hint { flex: 1 1 220px; }
+.audit-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--ink-2); }
+.audit-progress progress { flex: 0 1 260px; height: 10px; accent-color: var(--accent); }
+.audit-cards .stat-card small { font-size: 11.5px; color: var(--ink-3); line-height: 1.4; }
+.audit-group { display: flex; flex-direction: column; gap: 6px; }
+.audit-group h3 { font-size: 14px; margin-top: 6px; }
+.audit-finding { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); padding: 0; min-width: 0; }
+.audit-finding.fail, .audit-finding.error { border-left: 3px solid var(--bad); }
+.audit-finding.warn { border-left: 3px solid var(--warn); }
+.audit-finding.pass { border-left: 3px solid var(--ok); }
+.audit-finding > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 10px; cursor: pointer; list-style-position: inside; }
+.audit-finding > summary .audit-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.audit-body { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr); gap: 4px 12px; margin: 0; padding: 4px 12px 8px; font-size: 13px; line-height: 1.55; }
+.audit-body dt { color: var(--ink-2); }
+.audit-body dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.audit-body pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; max-height: 260px; overflow-y: auto; }
+.audit-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 0 12px 10px; color: var(--ink-3); }
+.audit-foot code, .audit-body code { font: 12px var(--mono); overflow-wrap: anywhere; }
+.audit-history { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); }
+.audit-history .plain-list { align-self: stretch; }
+.audit-history li.on { font-weight: 600; }
+.audit-actions .btn.on { background: var(--accent-soft); border-color: var(--accent-line); }
+@media (max-width: 1279px) {
+  .top-audit-text { display: none; }
+  .top-audit { padding: 0 7px; }
+}
+@media (max-width: 599px) {
+  /* In the workspace the document needs the room; the audit is in Help → System audit there. */
+  .topbar[data-work] .top-audit { display: none; }
+  .audit-body { grid-template-columns: minmax(0, 1fr); }
+  .audit-body dt { margin-top: 4px; }
+  .audit-cat select { min-width: 0; flex: 1; }
+  .audit { padding: 12px 12px 16px; }
+}

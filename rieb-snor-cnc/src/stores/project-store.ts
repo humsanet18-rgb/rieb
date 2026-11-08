@@ -285,7 +285,8 @@ export function lastProjectId(): string | null {
  */
 const TAB = Math.random().toString(36).slice(2);
 let channel: BroadcastChannel | null = null;
-type TabMessage = { type: 'opened' | 'also'; id: string; tab: string };
+/** 'ask': is this document open anywhere? Tabs that have it open answer 'also'; nobody is warned by the question itself. */
+type TabMessage = { type: 'opened' | 'also' | 'ask'; id: string; tab: string };
 const otherTabListeners = new Set<(id: string) => void>();
 /** Called with the document id when another tab has the same document open. */
 export function onOtherTab(fn: (id: string) => void): () => void {
@@ -298,6 +299,7 @@ function tabs(): BroadcastChannel | null {
   channel.onmessage = (e: MessageEvent<TabMessage>) => {
     const m = e.data, open = projectStore.get().project.id;
     if (!m || m.tab === TAB || m.id !== open) return;
+    if (m.type === 'ask') { channel?.postMessage({ type: 'also', id: open, tab: TAB } satisfies TabMessage); return; }
     if (m.type === 'opened') channel?.postMessage({ type: 'also', id: open, tab: TAB } satisfies TabMessage);
     otherTabListeners.forEach(fn => fn(open));
   };
@@ -305,6 +307,24 @@ function tabs(): BroadcastChannel | null {
 }
 function announce(id: string): void {
   try { tabs()?.postMessage({ type: 'opened', id, tab: TAB } satisfies TabMessage); } catch { /* only a warning */ }
+}
+
+/**
+ * Whether another tab of this browser has the document open, asked over the tab channel. Tabs answer at once; no answer
+ * within `wait` ms means none has it open. Without a channel (very old browsers) the answer is false.
+ */
+export function openElsewhere(id: string, wait = 250): Promise<boolean> {
+  const ch = tabs();
+  if (!ch) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const hear = (e: MessageEvent<TabMessage>) => {
+      if (e.data?.type === 'also' && e.data.id === id && e.data.tab !== TAB) finish(true);
+    };
+    const finish = (v: boolean) => { clearTimeout(timer); ch.removeEventListener('message', hear); resolve(v); };
+    const timer = setTimeout(() => finish(false), wait);
+    ch.addEventListener('message', hear);
+    try { ch.postMessage({ type: 'ask', id, tab: TAB } satisfies TabMessage); } catch { finish(false); }
+  });
 }
 
 export const activeLayout = (p: Project): Layout | null => p.layouts.find(l => l.id === p.activeLayoutId) ?? null;

@@ -171,7 +171,9 @@ export const COMMANDS: Command[] = [
   { id: 'window.shop', label: 'nav.section.shop', icon: 'shop', run: () => go('shop') },
 
   { id: 'help.guide', label: 'nav.help', icon: 'help', keys: 'F1', run: () => uiStore.patch({ dialog: 'help' }), anywhere: true },
-  { id: 'help.about', label: 'cmd.about', icon: 'info', run: () => uiStore.patch({ dialog: { app: 'about' } }) }
+  { id: 'help.about', label: 'cmd.about', icon: 'info', run: () => uiStore.patch({ dialog: { app: 'about' } }) },
+  { id: 'help.audit', label: 'audit.cmd', icon: 'audit', run: () => uiStore.patch({ dialog: { app: 'audit' } }) },
+  { id: 'file.trash', label: 'cmd.trash', icon: 'trash', run: () => uiStore.patch({ dialog: { app: 'trash' } }) }
 ];
 
 export const command = (id: string): Command | undefined => COMMANDS.find(c => c.id === id);
@@ -181,7 +183,7 @@ export interface Menu { id: string; label: Key; items: string[] }
 
 /** The menu bar, as in CorelDRAW and Illustrator. Each entry is a command id or '|' for a separator. */
 export const MENUS: Menu[] = [
-  { id: 'file', label: 'design.menu.file', items: ['file.new', 'file.open', '|', 'file.save', 'file.saveAs', 'file.backup', '|', 'file.importSvg', 'file.importPieces', 'file.exportSvg', 'cnc.export', '|', 'file.start', 'window.quick', 'window.shop'] },
+  { id: 'file', label: 'design.menu.file', items: ['file.new', 'file.open', 'file.trash', '|', 'file.save', 'file.saveAs', 'file.backup', '|', 'file.importSvg', 'file.importPieces', 'file.exportSvg', 'cnc.export', '|', 'file.start', 'window.quick', 'window.shop'] },
   { id: 'edit', label: 'design.menu.edit', items: ['edit.undo', 'edit.redo', '|', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', '|', 'edit.selectAll', 'edit.deselect', '|', 'tools.palette', 'file.preferences'] },
   { id: 'view', label: 'design.menu.view', items: ['view.design', 'view.cut', '|', 'view.zoomIn', 'view.zoomOut', 'view.zoom100', 'view.fitPage', 'view.fitSelection', 'view.focus', '|', 'view.grid', 'view.rulers', 'view.snap', '|', 'view.theme'] },
   { id: 'text', label: 'design.menu.text', items: ['tool.text', 'text.edit', 'text.convert', '|', 'text.khmer', 'window.fonts', '|', 'layout.arrange'] },
@@ -189,7 +191,7 @@ export const MENUS: Menu[] = [
   { id: 'arrange', label: 'design.menu.arrange', items: ['arrange.alignLeft', 'arrange.alignCenter', 'arrange.alignRight', 'arrange.alignTop', 'arrange.alignMiddle', 'arrange.alignBottom', 'arrange.centerPage', '|', 'layout.arrange', 'arrange.distributeH', 'arrange.distributeV', '|', 'arrange.front', 'arrange.back', 'arrange.forward', 'arrange.backward', '|', 'layout.page', 'layout.pageFromSheet', 'layout.newLayer', 'window.layers'] },
   { id: 'cnc', label: 'design.menu.cnc', items: ['cnc.check', 'cnc.send', '|', 'view.cut', 'cnc.nestNow', 'cnc.nesting', 'layout.rows', '|', 'cnc.machine', 'cnc.toolpath', 'cnc.gcode', 'cnc.simulation', 'cnc.export'] },
   { id: 'window', label: 'design.menu.window', items: ['window.properties', 'window.strip', 'window.bottom', '|', 'window.layers', 'window.fonts', '|', 'tools.customize', 'tools.advanced'] },
-  { id: 'help', label: 'design.menu.help', items: ['help.guide', 'tools.shortcuts', '|', 'help.about'] }
+  { id: 'help', label: 'design.menu.help', items: ['help.guide', 'tools.shortcuts', '|', 'help.audit', 'help.about'] }
 ];
 
 /** Commands that act on the Design page. Run from another screen, the Design view comes first so the result is in view. */

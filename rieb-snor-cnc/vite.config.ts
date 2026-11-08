@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -34,8 +35,15 @@ const serviceWorker = (): Plugin => ({
   }
 });
 
+/** Which build is running, shown by the system audit and kept in its reports. */
+function commitId(): string {
+  try { return execSync('git describe --always --dirty --abbrev=7', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'unknown'; }
+}
+const BUILD = { version: JSON.parse(readFileSync('package.json', 'utf8')).version as string, time: new Date().toISOString(), commit: commitId() };
+
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   plugins: [react(), contentSecurityPolicy(), serviceWorker()],
   worker: { format: 'es' },
   // HarfBuzz finds its .wasm next to its own module; pre-bundling would move the module away from it.

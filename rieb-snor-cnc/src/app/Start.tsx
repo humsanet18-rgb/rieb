@@ -6,6 +6,7 @@ import { FontSample } from '../features/text/FontStudio';
 import { fontPrefs } from '../features/text/font-prefs';
 import { editText, textStore } from '../features/text/text-store';
 import { openProject, openView } from '../features/projects/OpenDialog';
+import { trashBusy, trashProjects, trashVersion } from '../features/projects/trash';
 import { startTextTool, textTool } from '../features/design/text-tool';
 import { listProjects, type ProjectSummary } from '../services/db';
 import { activeLayout, flushSave, projectStore } from '../stores/project-store';
@@ -60,7 +61,8 @@ export function Start() {
   const project = useStore(projectStore, s => s.project);
   const pristine = useStore(projectStore, s => s.pristine);
   const [recent, setRecent] = useState<ProjectSummary[] | null>(null);
-  useEffect(() => { void flushSave().then(listProjects).then(setRecent).catch(() => setRecent([])); }, []);
+  const version = useStore(trashVersion, s => s), busy = useStore(trashBusy, s => s);
+  useEffect(() => { void flushSave().then(listProjects).then(setRecent).catch(() => setRecent([])); }, [version]);
   const thumb = useMemo(() => projectThumb(project), [project]);
   const others = (recent ?? []).filter(r => r.id !== project.id).slice(0, 6);
   const date = (iso: string) => new Date(iso).toLocaleDateString(lang === 'km' ? 'km-KH' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -111,9 +113,13 @@ export function Start() {
               <ul className="start-docs" data-testid="start-docs">
                 {others.map(r => (
                   <li key={r.id}>
-                    <button type="button" onClick={() => void openProject(r.id)} data-testid={`start-doc-${r.id}`}>
+                    <button type="button" onClick={() => void openProject(r.id, r.name)} data-testid={`start-doc-${r.id}`}>
                       <ProjectThumb thumb={r.thumb} size={40} />
                       <span className="start-doc-text"><b>{r.name}</b><small>{t('open.summary', { designs: r.designs, sheets: r.sheets, date: date(r.updatedAt) })}</small></span>
+                    </button>
+                    <button type="button" className="icon-btn start-doc-delete" disabled={busy} onClick={() => void trashProjects([r])}
+                      aria-label={t('trash.deleteNamed', { name: r.name })} data-tip={t('trash.deleteNamed', { name: r.name })} data-testid={`start-delete-${r.id}`}>
+                      <Icon name="trash" size={18} />
                     </button>
                   </li>
                 ))}

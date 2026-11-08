@@ -10,6 +10,8 @@ import { toolsEn, toolsKm } from './i18n-tools';
 import { quickEn, quickKm } from './i18n-quick';
 import { dockEn, dockKm } from './i18n-dock';
 import { shellEn, shellKm } from './i18n-shell';
+import { dataEn, dataKm } from './i18n-data';
+import { auditEn, auditKm } from './i18n-audit';
 
 const en = {
   ...shopEn,
@@ -20,6 +22,8 @@ const en = {
   ...quickEn,
   ...dockEn,
   ...shellEn,
+  ...dataEn,
+  ...auditEn,
   'app.name': 'រៀបអក្សរ CNC',
   'app.tagline': 'Foam nesting and Mach3 toolpaths',
   'nav.new': 'New', 'nav.open': 'Open', 'nav.save': 'Save', 'nav.undo': 'Undo', 'nav.redo': 'Redo',
@@ -141,6 +145,8 @@ const km: Record<Key, string> = {
   ...quickKm,
   ...dockKm,
   ...shellKm,
+  ...dataKm,
+  ...auditKm,
   'app.name': 'រៀបអក្សរ CNC',
   'app.tagline': 'រៀបស្នោ និងបង្កើតផ្លូវកាត់សម្រាប់ Mach3',
   'nav.new': 'ថ្មី', 'nav.open': 'បើក', 'nav.save': 'រក្សាទុក', 'nav.undo': 'ថយក្រោយ', 'nav.redo': 'ទៅមុខវិញ',
@@ -330,3 +336,18 @@ export function formatDuration(lang: Lang, minutes: number): string {
 }
 
 export const allKeys = { en: Object.keys(en), km: Object.keys(km) };
+
+/**
+ * Text problems the type system cannot see: an empty translation, or a translation whose {placeholders} differ from the
+ * English one (a value would then be missing on screen). Used by the system audit.
+ */
+export function translationProblems(): { key: string; problem: 'empty' | 'placeholders' }[] {
+  const out: { key: string; problem: 'empty' | 'placeholders' }[] = [];
+  const marks = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort().join();
+  for (const key of Object.keys(en) as Key[]) {
+    const a = en[key], b = km[key];
+    if (!a?.trim() || !b?.trim()) out.push({ key, problem: 'empty' });
+    else if (marks(a) !== marks(b)) out.push({ key, problem: 'placeholders' });
+  }
+  return out;
+}

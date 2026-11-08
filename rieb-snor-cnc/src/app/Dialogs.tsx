@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Icon } from '../components/icons';
 import { Dialog } from '../components/ui';
 import { ReportDialog } from '../features/svg-import/ReportDialog';
@@ -12,10 +12,19 @@ import { ExportModal } from '../features/export/ExportModal';
 import { DesignDialogs } from '../features/design/DesignDialogs';
 import { OpenDialog } from '../features/projects/OpenDialog';
 import { useStore } from '../stores/store';
-import { uiStore, type ToolModal } from '../stores/ui-store';
-import { useT } from './i18n';
+import { toast, uiStore, type ToolModal } from '../stores/ui-store';
+import { tr, useT } from './i18n';
 
 const close = () => uiStore.patch({ dialog: null });
+
+/** Shown when the audit's code could not be fetched (offline before it was ever cached, or a deploy replaced it). */
+function AuditUnavailable() {
+  useEffect(() => { toast(tr('audit.loadFailed'), true); close(); }, []);
+  return null;
+}
+/** The System audit is loaded only when it is opened, so it adds nothing to starting the app. */
+const AuditDashboard = lazy<() => ReactNode>(() => import('../features/audit/AuditDashboard')
+  .then(m => ({ default: m.AuditDashboard }), () => ({ default: AuditUnavailable })));
 
 function HelpDialog() {
   const { t } = useT();
@@ -59,6 +68,9 @@ export function Dialogs() {
   // The key remounts the modal when one tool hands over to another, so each starts its own session.
   if ('tool' in dialog) return <Fragment key={dialog.tool}>{TOOL_MODALS[dialog.tool]()}</Fragment>;
   if ('design' in dialog) return <DesignDialogs key={dialog.design} which={dialog.design} />;
-  if ('app' in dialog) return dialog.app === 'open' ? <OpenDialog /> : <AboutDialog />;
+  if ('app' in dialog) {
+    if (dialog.app === 'open' || dialog.app === 'trash') return <OpenDialog key={dialog.app} initial={dialog.app === 'trash' ? 'trash' : 'projects'} />;
+    return dialog.app === 'audit' ? <Suspense fallback={null}><AuditDashboard /></Suspense> : <AboutDialog />;
+  }
   return <ReportDialog designId={dialog.report} />;
 }

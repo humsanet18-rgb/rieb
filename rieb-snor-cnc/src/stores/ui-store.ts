@@ -9,8 +9,8 @@ export type Theme = 'light' | 'dark';
 export type ToolModal = 'import' | 'text' | 'nest' | 'toolpath' | 'machine' | 'gcode' | 'export';
 /** The Design workspace's own windows. */
 export type DesignDialog = 'palette' | 'shortcuts' | 'customize' | 'options' | 'fonts';
-/** Windows of the app itself: Open (the documents on this device) and About. */
-export type AppDialog = 'open' | 'about';
+/** Windows of the app itself: Open (the documents on this device), Open on its Trash tab, About, and the system audit. */
+export type AppDialog = 'open' | 'trash' | 'about' | 'audit';
 export type Dialog = 'help' | { report: string } | { tool: ToolModal } | { design: DesignDialog } | { app: AppDialog } | null;
 
 /**
