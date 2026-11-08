@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Icon } from '../components/icons';
 import { Dialog } from '../components/ui';
+import { Modal } from '../components/modal';
 import { ReportDialog } from '../features/svg-import/ReportDialog';
 import { ImportModal } from '../features/svg-import/ImportModal';
 import { TextModal } from '../features/text/TextModal';
@@ -21,6 +22,18 @@ const close = () => uiStore.patch({ dialog: null });
 function AuditUnavailable() {
   useEffect(() => { toast(tr('audit.loadFailed'), true); close(); }, []);
   return null;
+}
+/**
+ * The window opens at once while the audit's code loads, so the click is answered and closing it in the meantime works:
+ * once the window is closed, the loaded dashboard has nowhere to appear.
+ */
+function AuditLoading() {
+  const { t } = useT();
+  return (
+    <Modal size="workspace" title={t('audit.title')} subtitle={t('audit.sub')} icon="audit" testId="audit-loading" onClose={close}>
+      <p className="progress-note audit" role="status">{t('audit.loading')}</p>
+    </Modal>
+  );
 }
 /** The System audit is loaded only when it is opened, so it adds nothing to starting the app. */
 const AuditDashboard = lazy<() => ReactNode>(() => import('../features/audit/AuditDashboard')
@@ -70,7 +83,7 @@ export function Dialogs() {
   if ('design' in dialog) return <DesignDialogs key={dialog.design} which={dialog.design} />;
   if ('app' in dialog) {
     if (dialog.app === 'open' || dialog.app === 'trash') return <OpenDialog key={dialog.app} initial={dialog.app === 'trash' ? 'trash' : 'projects'} />;
-    return dialog.app === 'audit' ? <Suspense fallback={null}><AuditDashboard /></Suspense> : <AboutDialog />;
+    return dialog.app === 'audit' ? <Suspense fallback={<AuditLoading />}><AuditDashboard /></Suspense> : <AboutDialog />;
   }
   return <ReportDialog designId={dialog.report} />;
 }
