@@ -69,7 +69,7 @@ export function Start() {
   const pieces = project.designs.reduce((n, d) => n + d.qty * d.parts.length, 0);
   const objects = (project.document?.layers ?? []).reduce((n, l) => n + l.items.length, 0);
   return (
-    <div className="start" data-testid="home">
+    <div className="start-page" data-testid="home">
       <header className="start-head">
         <img src={`${import.meta.env.BASE_URL}icon-192.png`} width="56" height="56" alt="" />
         <div>
