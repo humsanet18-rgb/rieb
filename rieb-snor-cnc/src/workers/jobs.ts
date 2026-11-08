@@ -2,6 +2,7 @@ import { toTAP } from '../engines/gcode-engine/tap';
 import { buildParts, type BuildResult } from '../engines/geometry-engine/parts';
 import { nest, type NestProgress, type NestResult, type NestOptions } from '../engines/nesting-engine/nest';
 import { arrangeRows, type RowOptions } from '../engines/nesting-engine/rows';
+import { clearanceFor } from '../engines/toolpath-engine/clearance';
 import { buildCut, retraceLength } from '../engines/toolpath-engine/cut';
 import { pathLength } from '../engines/toolpath-engine/stroke';
 import { validateProfile, validateSheet, validateTap, type ValidationIssue } from '../engines/toolpath-engine/validate';
@@ -29,7 +30,7 @@ export type JobResult<J extends Job> = J extends PartsJob ? BuildResult : J exte
 export function runStrokes(job: StrokeJob, onProgress?: (done: number) => unknown): StrokeResult {
   const sheets: SheetToolpath[] = [], issues: ValidationIssue[] = [];
   job.sheets.forEach((s, i) => {
-    const stroke = buildCut(s.items, s.start, job.zones, job.cut);
+    const stroke = buildCut(s.items, s.start, job.zones, job.cut, clearanceFor(job.gap));
     sheets.push({ stroke, length: pathLength(stroke.path), retrace: retraceLength(stroke.path), area: s.items.reduce((a, it) => a + it.area, 0), pieces: s.items.length });
     issues.push(...validateSheet({ sheet: i, items: s.items, stroke, start: s.start, sheetW: job.sheetW, sheetH: job.sheetH, zones: job.zones, gap: job.gap, margin: job.margin, mode: job.mode, closed: job.cut.order === 'shortest' || job.cut.returnHome }));
     const tap = toTAP(stroke.path, { name: 'check', feed: job.profile.feed, power: job.profile.power, m5: job.profile.m5, date: 'check' });
