@@ -7,6 +7,8 @@ export const toolsEn = {
   'fs.title': 'Font Studio', 'fs.sub': '{n} fonts. Search, compare and check them, then use one.', 'fs.open': 'Font Studio: search and preview fonts',
   'fs.search': 'Search fonts', 'fs.filter': 'Show', 'fs.f.all': 'All', 'fs.f.recent': 'Recent', 'fs.f.favourites': 'Favourites', 'fs.f.text': 'Body text',
   'fs.f.title': 'Titles and display', 'fs.f.hand': 'Handwriting', 'fs.f.local': 'On this computer', 'fs.f.file': 'Loaded files',
+  'fs.f.khmer': 'Khmer', 'fs.f.english': 'English', 'fs.latin': 'English letters', 'fs.latin.ok': 'All {total} letters and digits are there',
+  'fs.letters.none': 'None: this font cannot set these letters',
   'fs.current': 'in use', 'fs.none': 'No font matches.', 'fs.noneRecent': 'Fonts you use will be listed here.', 'fs.noneFav': 'Star a font to keep it here.',
   'fs.source': 'From', 'fs.outlines': 'Outlines', 'fs.traced': 'Traced from the screen (approximate)', 'fs.licence': 'Licence', 'fs.file': 'File',
   'fs.khmer': 'Khmer letters', 'fs.khmer.ok': 'All {total} checked letters and signs are there', 'fs.khmer.missing': '{n} of {total} missing:',
@@ -42,7 +44,7 @@ export const toolsEn = {
   'tt.stat.size': 'Size', 'tt.stat.ref': 'Measured “{glyph}”', 'tt.stat.lines': 'Lines',
   'tt.stage.traced': 'No live preview for traced fonts. Convert to see the curves.',
   'tt.stage.loading': 'Shaping text…', 'tt.stage.empty': 'Type text in the panel on the right.',
-  'tt.err.missing': 'This font has no letters for: {chars}',
+  'tt.err.missing': 'This font has no letters for: {chars}. Choose a font that has them: Font Studio’s Khmer and English filters list each kind.',
   'tt.advanced': 'Advanced', 'tt.tracking': 'Letter spacing (mm)', 'tt.trackingTip': 'Extra space between letters. Letters with stacked parts stay together.',
   'tt.join': 'Join overlapping parts of letters', 'tt.joinHint': 'On: clean outlines ready to cut. Off: keeps the font’s own contours; they are joined when sent to nesting.',
   'tt.joinTraced': 'Traced fonts are always joined.',
@@ -69,7 +71,7 @@ export const toolsEn = {
   'dn.modeNote': 'Arrangement is set to “{mode}”. Choosing one here switches to automatic.',
   'dn.nest': 'Nest now', 'dn.sendNest': 'Send & nest', 'dn.openWindow': 'Open the full nesting window', 'dn.close': 'Close',
 
-  'text.err.missing': 'This font has no letters for: {chars}',
+  'text.err.missing': 'This font has no letters for: {chars}. Choose a font that has them: Font Studio’s Khmer and English filters list each kind.',
   'text.convertedExact': '{n} outlines taken from the font file.',
 
   'job.create': 'Create', 'job.convert': 'Convert', 'job.arrange': 'Arrange', 'job.nest': 'Nest', 'job.validate': 'Validate', 'job.export': 'Export',
@@ -85,6 +87,8 @@ export const toolsKm: Record<keyof typeof toolsEn, string> = {
   'fs.title': 'ស្ទូឌីយោពុម្ពអក្សរ', 'fs.sub': 'ពុម្ពអក្សរ {n}។ ស្វែងរក ប្រៀបធៀប និងពិនិត្យ រួចប្រើមួយ។', 'fs.open': 'ស្ទូឌីយោពុម្ពអក្សរ៖ ស្វែងរក និងមើលពុម្ពអក្សរ',
   'fs.search': 'ស្វែងរកពុម្ពអក្សរ', 'fs.filter': 'បង្ហាញ', 'fs.f.all': 'ទាំងអស់', 'fs.f.recent': 'ថ្មីៗ', 'fs.f.favourites': 'ចូលចិត្ត', 'fs.f.text': 'អក្សរអត្ថបទ',
   'fs.f.title': 'ចំណងជើង និងលម្អ', 'fs.f.hand': 'សរសេរដៃ', 'fs.f.local': 'ក្នុងកុំព្យូទ័រនេះ', 'fs.f.file': 'ឯកសារដែលបានផ្ទុក',
+  'fs.f.khmer': 'ខ្មែរ', 'fs.f.english': 'អង់គ្លេស', 'fs.latin': 'អក្សរអង់គ្លេស', 'fs.latin.ok': 'មានគ្រប់ទាំង {total} តួអក្សរ និងលេខ',
+  'fs.letters.none': 'គ្មាន៖ ពុម្ពអក្សរនេះមិនអាចសរសេរតួអក្សរទាំងនេះទេ',
   'fs.current': 'កំពុងប្រើ', 'fs.none': 'គ្មានពុម្ពអក្សរត្រូវនឹងការស្វែងរកទេ។', 'fs.noneRecent': 'ពុម្ពអក្សរដែលអ្នកប្រើ នឹងបង្ហាញនៅទីនេះ។', 'fs.noneFav': 'ចុចផ្កាយលើពុម្ពអក្សរ ដើម្បីរក្សាទុកនៅទីនេះ។',
   'fs.source': 'មកពី', 'fs.outlines': 'ខ្សែរូប', 'fs.traced': 'តាមខ្សែពីអេក្រង់ (ប្រហាក់ប្រហែល)', 'fs.licence': 'អាជ្ញាប័ណ្ណ', 'fs.file': 'ឯកសារ',
   'fs.khmer': 'អក្សរខ្មែរ', 'fs.khmer.ok': 'មានគ្រប់ទាំង {total} តួអក្សរ និងសញ្ញាដែលបានពិនិត្យ', 'fs.khmer.missing': 'ខ្វះ {n} ក្នុងចំណោម {total}៖',
@@ -120,7 +124,7 @@ export const toolsKm: Record<keyof typeof toolsEn, string> = {
   'tt.stat.size': 'ទំហំ', 'tt.stat.ref': '«{glyph}» វាស់បាន', 'tt.stat.lines': 'បន្ទាត់',
   'tt.stage.traced': 'ពុម្ពអក្សរតាមខ្សែ មិនមានរូបមើលផ្ទាល់ទេ។ សូមបំលែងដើម្បីមើលខ្សែកោង។',
   'tt.stage.loading': 'កំពុងរៀបអក្សរ…', 'tt.stage.empty': 'វាយអក្សរនៅផ្ទាំងខាងស្ដាំ។',
-  'tt.err.missing': 'ពុម្ពអក្សរនេះគ្មានតួអក្សរ៖ {chars}',
+  'tt.err.missing': 'ពុម្ពអក្សរនេះគ្មានតួអក្សរ៖ {chars}។ សូមជ្រើសពុម្ពអក្សរដែលមានតួអក្សរទាំងនោះ៖ តម្រង ខ្មែរ និង អង់គ្លេស ក្នុងស្ទូឌីយោពុម្ពអក្សរ បង្ហាញពុម្ពអក្សរនីមួយៗ។',
   'tt.advanced': 'កម្រិតខ្ពស់', 'tt.tracking': 'គម្លាតតួអក្សរ (mm)', 'tt.trackingTip': 'ចន្លោះបន្ថែមរវាងតួអក្សរ។ តួអក្សរដែលមានជើង ឬស្រៈ នៅជាប់គ្នាដដែល។',
   'tt.join': 'ភ្ជាប់ផ្នែកអក្សរដែលជាន់គ្នា', 'tt.joinHint': 'បើក៖ ខ្សែរូបស្អាតរួចរាល់សម្រាប់កាត់។ បិទ៖ រក្សាខ្សែរូបដើមរបស់ពុម្ពអក្សរ ហើយភ្ជាប់ពេលបញ្ជូនទៅរៀបស្នោ។',
   'tt.joinTraced': 'ពុម្ពអក្សរតាមខ្សែ តែងតែភ្ជាប់រួច។',
@@ -147,7 +151,7 @@ export const toolsKm: Record<keyof typeof toolsEn, string> = {
   'dn.modeNote': 'របៀបរៀបកំពុងជា «{mode}»។ ជ្រើសនៅទីនេះនឹងប្ដូរទៅរៀបស្វ័យប្រវត្តិ។',
   'dn.nest': 'រៀបឥឡូវ', 'dn.sendNest': 'បញ្ជូន និងរៀប', 'dn.openWindow': 'បើកផ្ទាំងរៀបស្នោពេញ', 'dn.close': 'បិទ',
 
-  'text.err.missing': 'ពុម្ពអក្សរនេះគ្មានតួអក្សរ៖ {chars}',
+  'text.err.missing': 'ពុម្ពអក្សរនេះគ្មានតួអក្សរ៖ {chars}។ សូមជ្រើសពុម្ពអក្សរដែលមានតួអក្សរទាំងនោះ៖ តម្រង ខ្មែរ និង អង់គ្លេស ក្នុងស្ទូឌីយោពុម្ពអក្សរ បង្ហាញពុម្ពអក្សរនីមួយៗ។',
   'text.convertedExact': 'បានយកខ្សែរូប {n} ពីឯកសារពុម្ពអក្សរ។',
 
   'job.create': 'បង្កើត', 'job.convert': 'បំលែង', 'job.arrange': 'រៀបចំ', 'job.nest': 'រៀបស្នោ', 'job.validate': 'ពិនិត្យ', 'job.export': 'នាំចេញ',

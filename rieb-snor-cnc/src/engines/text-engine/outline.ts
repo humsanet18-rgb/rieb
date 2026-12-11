@@ -93,6 +93,13 @@ export interface OutlineInput {
   tracking?: number;
 }
 
+/**
+ * A second font for the letters the main font does not have, as a browser does: a Khmer font without English letters
+ * sets its English words in this one. It is used only for runs of non-Khmer text the main font cannot set, at the
+ * same em size as the main font.
+ */
+export type Fallback = OutlineFont | null | undefined;
+
 export interface OutlineGlyph {
   /** Line number and the text index the glyph came from. */
   line: number;
@@ -129,36 +136,51 @@ export function runs(line: string): string[] {
   return out;
 }
 
-interface Placed { cluster: number; gid: number; x: number; y: number }
+/** A shaped glyph: its font, and the size of that font's units in the main font's units. */
+interface Placed { cluster: number; gid: number; x: number; y: number; font: OutlineFont; k: number }
 
-/** Characters of `text` the font has no glyph for. Spaces and zero-width joiners need none. */
-export function missingChars(f: OutlineFont, text: string): string[] {
-  return [...new Set([...text].filter(c => !NEUTRAL.test(c) && !f.has(c.codePointAt(0)!)))];
+/** Characters of `text` the font (or, for non-Khmer letters, its fallback) has no glyph for. Spaces and zero-width joiners need none. */
+export function missingChars(f: OutlineFont, text: string, fallback?: Fallback): string[] {
+  const has = (c: string) => { const cp = c.codePointAt(0)!; return f.has(cp) || (!!fallback && !KHMER.test(c) && fallback.has(cp)); };
+  return [...new Set([...text].filter(c => !NEUTRAL.test(c) && !has(c)))];
 }
 
+/** The font a run is set in: the main font, unless it lacks some of the run's letters and the fallback has them all. */
+function runFont(f: OutlineFont, run: string, fallback: Fallback): OutlineFont {
+  if (!fallback || KHMER.test(run) || !missingChars(f, run).length) return f;
+  return missingChars(fallback, run).length ? f : fallback;
+}
+
+/** Whether `text` needs a fallback font for letters `f` does not have. */
+export const needsFallback = (f: OutlineFont, text: string): boolean => missingChars(f, text).some(c => !KHMER.test(c));
+
 /** Shapes one line; glyph positions are in font units from the line's origin. */
-function shapeLine(f: OutlineFont, line: string, trackingUnits: number): Placed[] {
+function shapeLine(f: OutlineFont, line: string, trackingUnits: number, fallback?: Fallback): Placed[] {
   const glyphs: Placed[] = [];
   let pen = 0, offset = 0;
   for (const run of runs(line)) {
-    const buf = new f.hb.Buffer();
+    const font = runFont(f, run, fallback), k = f.upem / font.upem;
+    const buf = new font.hb.Buffer();
     buf.addText(run);
     buf.guessSegmentProperties();
     if (KHMER.test(run)) buf.setLanguage('km');
-    f.hb.shape(f.font, buf);
+    font.hb.shape(font.font, buf);
     const infos = buf.getGlyphInfos(), pos = buf.getGlyphPositions();
-    for (let k = 0; k < infos.length; k++) {
-      const info = infos[k], p = pos[k];
+    for (let i = 0; i < infos.length; i++) {
+      const info = infos[i], p = pos[i];
       // Clusters are UTF-16 indices into this run.
-      glyphs.push({ cluster: offset + info.cluster, gid: info.codepoint, x: pen + p.xOffset, y: p.yOffset });
-      pen += p.xAdvance;
-      const next = infos[k + 1];
+      glyphs.push({ cluster: offset + info.cluster, gid: info.codepoint, x: pen + p.xOffset * k, y: p.yOffset * k, font, k });
+      pen += p.xAdvance * k;
+      const next = infos[i + 1];
       if (trackingUnits && (!next || next.cluster !== info.cluster)) pen += trackingUnits;
     }
     offset += run.length;
   }
   return glyphs;
 }
+
+/** A placed glyph's outline, its points mapped from the main font's units by `map`. */
+const drawPlaced = (g: Placed, map: (x: number, y: number) => Point): Subpath[] => g.font.draw(g.gid, (x, y) => map(g.x + x * g.k, g.y + y * g.k));
 
 function bboxOfAll(list: Subpath[][]): BBox | null {
   let b: BBox | null = null;
@@ -170,10 +192,10 @@ function bboxOfAll(list: Subpath[][]): BBox | null {
 }
 
 /** Ink height of a short string in font units, from its outlines. */
-export function inkHeightUnits(f: OutlineFont, text: string): number {
-  const missing = missingChars(f, text);
+export function inkHeightUnits(f: OutlineFont, text: string, fallback?: Fallback): number {
+  const missing = missingChars(f, text, fallback);
   if (missing.length) throw new OutlineError('missing', missing.join(' '));
-  const b = bboxOfAll(shapeLine(f, text, 0).map(g => f.draw(g.gid, (x, y) => [g.x + x, -(g.y + y)])));
+  const b = bboxOfAll(shapeLine(f, text, 0, fallback).map(g => drawPlaced(g, (x, y) => [x, -y])));
   return b ? b.y1 - b.y0 : 0;
 }
 
@@ -182,17 +204,17 @@ export function inkHeightUnits(f: OutlineFont, text: string): number {
  * ink is exactly `refHeight` mm tall. Characters the font does not have stop the conversion rather than
  * coming out as empty boxes.
  */
-export function outlineText(f: OutlineFont, input: OutlineInput): OutlineResult {
-  const refUnits = inkHeightUnits(f, input.refGlyph);
+export function outlineText(f: OutlineFont, input: OutlineInput, fallback?: Fallback): OutlineResult {
+  const refUnits = inkHeightUnits(f, input.refGlyph, fallback);
   if (!(refUnits > 0)) throw new OutlineError('ref-blank');
   const scale = input.refHeight / refUnits;
   const tracking = (input.tracking ?? 0) / scale;
-  const missing = missingChars(f, input.text);
+  const missing = missingChars(f, input.text, fallback);
   if (missing.length) throw new OutlineError('missing', missing.join(' '));
   const lines = input.text.split(/\r?\n/).map(l => l.replace(/\s+$/, ''));
   const blocks = lines.map((line, n) => {
-    const glyphs: OutlineGlyph[] = shapeLine(f, line, tracking)
-      .map(g => ({ line: n, cluster: g.cluster, subpaths: f.draw(g.gid, (x, y) => [(g.x + x) * scale, -(g.y + y) * scale]) }))
+    const glyphs: OutlineGlyph[] = shapeLine(f, line, tracking, fallback)
+      .map(g => ({ line: n, cluster: g.cluster, subpaths: drawPlaced(g, (x, y) => [x * scale, -y * scale]) }))
       .filter(g => g.subpaths.length);
     return { glyphs, box: bboxOfAll(glyphs.map(g => g.subpaths)) };
   });
@@ -210,7 +232,7 @@ export function outlineText(f: OutlineFont, input: OutlineInput): OutlineResult 
   const all = bboxOfAll(out.map(g => g.subpaths))!;
   return {
     glyphs: out, width: all.x1 - all.x0, height: all.y1 - all.y0, scale,
-    refMeasured: flatHeight(f, input.refGlyph, scale), lines: lines.filter(l => l.trim()).length
+    refMeasured: flatHeight(f, input.refGlyph, scale, fallback), lines: lines.filter(l => l.trim()).length
   };
 }
 
@@ -220,7 +242,7 @@ function moveNode(n: VNode, dx: number, dy: number): VNode {
 }
 
 /** The reference glyph drawn again at the final scale and measured on its flattened outline, independently of the exact bounds used to scale. */
-function flatHeight(f: OutlineFont, text: string, scale: number): number {
-  const ys = shapeLine(f, text, 0).flatMap(g => f.draw(g.gid, (x, y) => [(g.x + x) * scale, -(g.y + y) * scale])).flatMap(s => flatten(s, 0.005)).map(p => p[1]);
+function flatHeight(f: OutlineFont, text: string, scale: number, fallback?: Fallback): number {
+  const ys = shapeLine(f, text, 0, fallback).flatMap(g => drawPlaced(g, (x, y) => [x * scale, -y * scale])).flatMap(s => flatten(s, 0.005)).map(p => p[1]);
   return ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
 }

@@ -1,5 +1,6 @@
 import { inkBounds, outlines } from '../../engines/text-engine/trace';
 import catalog from './font-catalog.json';
+import latinCatalog from './font-catalog-latin.json';
 import type { Polygon } from '../../types/geometry';
 import { scaleOutlines } from './geometry';
 
@@ -12,6 +13,8 @@ export interface FontChoice {
   lazy?: boolean;
   /** For bundled fonts: the licence they are shipped under (SPDX id). */
   licence?: string;
+  /** `latin`: an English font with no Khmer letters. Absent for Khmer fonts (most of which also have English letters). */
+  script?: 'latin';
 }
 
 export const DEFAULT_FONT_ID = 'rieb-cnc-khmer';
@@ -24,7 +27,37 @@ export const DEFAULT_FONT_ID = 'rieb-cnc-khmer';
 export const BUNDLED_FONTS: FontChoice[] = [
   { id: DEFAULT_FONT_ID, family: 'Rieb CNC Khmer', weight: 400, label: 'Rieb CNC Khmer', source: 'bundled', file: 'fonts/RiebCNC-Khmer-Regular.ttf', licence: 'LGPL-2.1-or-later' },
   { id: 'khmer-os-content', family: 'Khmer OS Content', weight: 400, label: 'Khmer OS Content', source: 'bundled', file: 'fonts/KhmerOS-Content.ttf', licence: 'LGPL-2.1-or-later' },
-  ...catalog.map(c => ({ id: c.id, family: `RC ${c.id}`, weight: 400, label: c.label, source: 'bundled' as const, file: c.file, lazy: true, licence: c.licence }))
+  ...catalog.map(c => ({ id: c.id, family: `RC ${c.id}`, weight: 400, label: c.label, source: 'bundled' as const, file: c.file, lazy: true, licence: c.licence })),
+  // Openly licensed English fonts, copied by scripts/bundle-latin-fonts.py.
+  ...latinCatalog.map(c => ({ id: c.id, family: `RC ${c.id}`, weight: 400, label: c.label, source: 'bundled' as const, file: c.file, lazy: true, licence: c.licence, script: 'latin' as const }))
+];
+
+const KHMER_CHAR = /[\u1780-\u17ff\u19e0-\u19ff]/;
+/** The usual reference letter of each kind of font: ក for Khmer, the capital H for English. */
+export const KHMER_GLYPH = 'ក', LATIN_GLYPH = 'H';
+
+/**
+ * The reference letter to measure in `font`: an English font has no ក to measure, so a Khmer reference letter
+ * becomes H, the height of its capitals. Any other letter is kept as it is.
+ */
+export function glyphForFont(font: FontChoice | null | undefined, glyph: string): string {
+  return font?.script === 'latin' && KHMER_CHAR.test(glyph) ? LATIN_GLYPH : glyph;
+}
+
+/**
+ * The reference letter after changing from font `from` to font `to`: ក becomes H for an English font, and H set that
+ * way goes back to ក when a Khmer font is chosen again.
+ */
+export function glyphAfterFontChange(from: FontChoice | null | undefined, to: FontChoice | null | undefined, glyph: string): string {
+  if (to?.script === 'latin') return glyphForFont(to, glyph);
+  return to && from?.script === 'latin' && glyph.trim() === LATIN_GLYPH ? KHMER_GLYPH : glyph;
+}
+
+/** English fonts commonly installed with Windows and macOS, offered by name the same way. */
+const SYSTEM_LATIN = [
+  'Arial', 'Arial Black', 'Impact', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Calibri', 'Cambria', 'Candara', 'Franklin Gothic Medium',
+  'Times New Roman', 'Georgia', 'Palatino Linotype', 'Book Antiqua', 'Century Gothic', 'Bahnschrift', 'Comic Sans MS', 'Segoe Script',
+  'Helvetica', 'Helvetica Neue', 'Futura', 'Gill Sans', 'Avenir', 'Optima', 'Didot', 'Baskerville', 'Rockwell', 'Cooper Black'
 ];
 
 /** Khmer fonts commonly installed with Windows, macOS, Khmer Unicode packs or Google Fonts. Only those found are offered. */
@@ -52,7 +85,11 @@ export function findSystemFonts(): FontChoice[] {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return [];
   // A font that is also bundled is offered once, as the bundled one with exact outlines.
-  return SYSTEM_CANDIDATES.filter(f => !BUNDLED_FONTS.some(b => b.label === f) && installed(f, ctx)).map(family => ({ id: `system-${family}`, family, weight: 400, label: family, source: 'system' }));
+  const found = (list: string[]) => list.filter(f => !BUNDLED_FONTS.some(b => b.label === f) && installed(f, ctx));
+  return [
+    ...found(SYSTEM_CANDIDATES).map((family): FontChoice => ({ id: `system-${family}`, family, weight: 400, label: family, source: 'system' })),
+    ...found(SYSTEM_LATIN).map((family): FontChoice => ({ id: `system-${family}`, family, weight: 400, label: family, source: 'system', script: 'latin' }))
+  ];
 }
 
 let uploads = 0;
@@ -90,7 +127,8 @@ export async function loadFontFile(file: File): Promise<FontChoice> {
     const face = new FontFace(family, bytes);
     try { await face.load(); } catch { throw new TextRenderError('font-bad'); }
     document.fonts.add(face);
-    font = { id, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file' };
+    const ctx = document.createElement('canvas').getContext('2d');
+    font = { id, family, weight: 400, label: file.name.replace(/\.(ttf|otf|woff2?)$/i, ''), source: 'file', ...(ctx && !hasKhmer(family, ctx) ? { script: 'latin' as const } : {}) };
     uploadedFonts.set(id, font);
   }
   // WOFF and WOFF2 are compressed; only plain TrueType and OpenType can be read for outlines.
@@ -153,7 +191,7 @@ export async function localFontsPermission(): Promise<PermissionState | 'unsuppo
 const localData = new Map<string, LocalFontData>();
 const KHMER_SAMPLE = 'កខគឃងចឆជញដឋណតថទធនបផពភមយរលវសហឡអ';
 
-/** A font covers Khmer when Khmer text set in it measures differently from the fallback. Old Limon-style fonts do not. */
+/** A font covers Khmer when Khmer text set in it measures differently from the fallback. Old Limon-style and English fonts do not. */
 function hasKhmer(family: string, ctx: CanvasRenderingContext2D): boolean {
   return ['monospace', 'serif'].some(generic => {
     ctx.font = `72px ${generic}`;
@@ -164,9 +202,9 @@ function hasKhmer(family: string, ctx: CanvasRenderingContext2D): boolean {
 }
 
 /**
- * The Khmer fonts installed on this computer, read through the browser. The files stay on the computer; they are
- * read only when a font is chosen, so its real outlines are used. Fonts the app already includes are left out.
- * Asks for permission the first time, so call it from a click.
+ * The fonts installed on this computer, read through the browser: Khmer fonts first, then English ones. The files
+ * stay on the computer; they are read only when a font is chosen, so its real outlines are used. Fonts the app
+ * already includes are left out. Asks for permission the first time, so call it from a click.
  */
 export async function findLocalFonts(): Promise<FontChoice[]> {
   const query = queryLocalFonts();
@@ -179,11 +217,10 @@ export async function findLocalFonts(): Promise<FontChoice[]> {
     if (localData.has(d.postscriptName) || bundled.has(d.fullName.toLowerCase())) continue;
     let ok = khmer.get(d.family);
     if (ok === undefined) khmer.set(d.family, ok = hasKhmer(d.family, ctx));
-    if (!ok) continue;
     localData.set(d.postscriptName, d);
-    out.push({ id: `local-${d.postscriptName}`, family: `RC local ${d.postscriptName}`, weight: 400, label: d.fullName, source: 'local' });
+    out.push({ id: `local-${d.postscriptName}`, family: `RC local ${d.postscriptName}`, weight: 400, label: d.fullName, source: 'local', ...(ok ? {} : { script: 'latin' as const }) });
   }
-  return out.sort((a, b) => a.label.localeCompare(b.label));
+  return out.sort((a, b) => Number(a.script === 'latin') - Number(b.script === 'latin') || a.label.localeCompare(b.label));
 }
 
 async function localBytes(id: string): Promise<ArrayBuffer | undefined> {

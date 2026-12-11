@@ -14,7 +14,7 @@ import { textToRings, type ConvertInput } from './convert';
 import { markRecent } from './font-prefs';
 import { summarise, textDesign, type TextSummary } from './geometry';
 import { MAX_PRESETS, readPresets, validPreset, writePresets, type TextPreset } from './presets';
-import { referenceRatio, TextRenderError, type FontChoice, type TextRenderCode, type TextRenderResult } from './render';
+import { glyphAfterFontChange, glyphForFont, referenceRatio, TextRenderError, type FontChoice, type TextRenderCode, type TextRenderResult } from './render';
 import { loadFont, MAX_CHARS, MAX_HEIGHT, MIN_HEIGHT, textStore } from './text-store';
 
 export interface TextRow {
@@ -78,8 +78,10 @@ export function rowStyle(row: TextRow, presets: TextPreset[]): TextPreset | null
 }
 
 export function viewRow(row: TextRow, s: BatchState, fonts: FontChoice[]): RowView {
-  const preset = rowStyle(row, s.presets);
-  const font = (preset && fonts.find(f => f.id === preset.fontId)) ?? null;
+  const style = rowStyle(row, s.presets);
+  const font = (style && fonts.find(f => f.id === style.fontId)) ?? null;
+  // A row set in an English font measures H where its style measures ក.
+  const preset = style && font ? { ...style, refGlyph: glyphForFont(font, style.refGlyph) } : style;
   const problem: RowProblem | null = row.text.length > MAX_CHARS ? 'long' : !preset ? 'preset' : !font ? 'font' : null;
   const key = problem || !preset ? null : rowKey(row.text, preset);
   const result = s.results[row.id], error = s.errors[row.id];
@@ -338,6 +340,10 @@ export function editPreset(id: string, part: Partial<Omit<TextPreset, 'id'>>): b
   const { presets } = batchStore.get(), current = presets.find(p => p.id === id);
   if (!current) return false;
   const next = { ...current, ...part };
+  if (part.fontId && part.fontId !== current.fontId && part.refGlyph === undefined) {
+    const fonts = textStore.get().fonts;
+    next.refGlyph = glyphAfterFontChange(fonts.find(f => f.id === current.fontId), fonts.find(f => f.id === part.fontId), current.refGlyph);
+  }
   if (!validPreset(next)) return false;
   if (part.fontId && part.fontId !== current.fontId) markRecent(part.fontId);
   setPresets(presets.map(p => (p.id === id ? next : p)));

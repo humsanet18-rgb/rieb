@@ -50,9 +50,9 @@ test('fonts on this computer are read through the browser, with exact outlines',
   await openTextTool(page);
   await page.getByTestId('tt-font-local').click();
   await expect(page.getByTestId('tt-font-local')).toHaveCount(0);
-  // Only fonts with Khmer letters are listed.
+  // Khmer fonts and English fonts are both listed, the Khmer ones first.
   await expect(page.getByTestId('tt-font').locator('option[value="local-WorkshopKhmerTest"]')).toHaveCount(1);
-  await expect(page.getByTestId('tt-font').locator('option[value="local-CourierNewPSMT"]')).toHaveCount(0);
+  await expect(page.getByTestId('tt-font').locator('option[value="local-CourierNewPSMT"]')).toHaveCount(1);
   await page.getByTestId('tt-font').selectOption('local-WorkshopKhmerTest');
   await expect(page.getByTestId('tt-method')).toHaveClass(/ok/);
   await page.getByTestId('tt-text').fill('ក');
@@ -60,6 +60,26 @@ test('fonts on this computer are read through the browser, with exact outlines',
   await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
   await page.getByTestId('tt-convert').click();
   await expect(page.getByTestId('toast')).toContainText(/Text converted/);
+});
+
+test('English text is cut in a bundled English font, measured on H', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await openTextTool(page);
+  await page.getByTestId('tt-glyph').fill('ក');
+  await page.getByTestId('tt-font').selectOption('en-montserrat-bold');
+  // An English font has no ក: the reference letter becomes H, and goes back to ក with a Khmer font.
+  await expect(page.getByTestId('tt-glyph')).toHaveValue('H');
+  await page.getByTestId('tt-font').selectOption('moul-400');
+  await expect(page.getByTestId('tt-glyph')).toHaveValue('ក');
+  await page.getByTestId('tt-font').selectOption('en-montserrat-bold');
+  await expect(page.getByTestId('tt-glyph')).toHaveValue('H');
+  await page.getByTestId('tt-text').fill('OPEN 24h');
+  await expect(page.getByTestId('text-preview')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+  await expect(page.getByTestId('tt-method')).toHaveClass(/ok/);
+  await page.getByTestId('tt-convert').click();
+  await expect(page.getByTestId('toast')).toContainText(/Text converted/);
+  expect(errors).toEqual([]);
 });
 
 test('Font Studio: search, category, preview in the font, details, favourite, recent', async ({ page }) => {
