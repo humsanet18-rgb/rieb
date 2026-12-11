@@ -7,6 +7,9 @@ export type FontCategory = 'text' | 'title' | 'hand';
 const TITLE = /moul|muol|koulen|bokor|metal|bayon|taprom|angkor|chenla|dangrek|kangrey|preah ?vihear|oureang|tlok|timbre|sithi|nida|kdam|black/i;
 const HAND = /hand|pen|brush|writ|lazy|savuth|surin|chantrea|teu|freehand|fasthand/i;
 
+/** English letters and digits, for fonts used to cut English text. */
+const LATIN = [...range(0x41, 0x5a), ...range(0x61, 0x7a), ...range(0x30, 0x39)];
+
 export const fontCategory = (f: FontChoice): FontCategory => (HAND.test(f.label) ? 'hand' : TITLE.test(f.label) ? 'title' : 'text');
 
 /** The Khmer letters a cutting font needs: consonants, independent vowels used daily, the subscript sign, vowel signs and digits. */
@@ -33,7 +36,13 @@ export interface KhmerCheck {
  * checked this way and give null.
  */
 export async function checkKhmer(f: FontChoice): Promise<KhmerCheck | null> {
+  return (await checkLetters(f))?.khmer ?? null;
+}
+
+/** The needed Khmer letters and the English letters and digits the font's own file lacks; null as for checkKhmer. */
+export async function checkLetters(f: FontChoice): Promise<{ khmer: KhmerCheck; latin: KhmerCheck } | null> {
   let font;
   try { font = await outlineFont(f); } catch { return null; }
-  return { total: NEEDED.length, missing: NEEDED.filter(cp => !font.has(cp)).map(cp => String.fromCodePoint(cp)) };
+  const check = (cps: number[]): KhmerCheck => ({ total: cps.length, missing: cps.filter(cp => !font.has(cp)).map(cp => String.fromCodePoint(cp)) });
+  return { khmer: check(NEEDED), latin: check(LATIN) };
 }

@@ -1,7 +1,7 @@
 import { Store } from '../../stores/store';
 import { markRecent } from './font-prefs';
 import {
-  BUNDLED_FONTS, DEFAULT_FONT_ID, findLocalFonts, findSystemFonts, loadFontFile, localFontsPermission, TextRenderError, uploadedBytes,
+  BUNDLED_FONTS, DEFAULT_FONT_ID, findLocalFonts, findSystemFonts, glyphAfterFontChange, loadFontFile, localFontsPermission, TextRenderError, uploadedBytes,
   type FontChoice, type TextRenderCode
 } from './render';
 
@@ -74,7 +74,15 @@ function saveSettings(): void {
 if (saved.migrated) saveSettings();
 
 export function editText(part: Partial<TextDraft>): void {
-  if (part.fontId && part.fontId !== textStore.get().fontId) markRecent(part.fontId);
+  const s = textStore.get();
+  if (part.fontId && part.fontId !== s.fontId) {
+    markRecent(part.fontId);
+    // An English font measures H, not ក; the reference letter follows the font unless one is given with it.
+    if (part.refGlyph === undefined) {
+      const glyph = glyphAfterFontChange(fontOf(s), s.fonts.find(f => f.id === part.fontId), s.refGlyph);
+      if (glyph !== s.refGlyph) part = { ...part, refGlyph: glyph };
+    }
+  }
   textStore.patch({ ...part, error: null });
   saveSettings();
 }
@@ -108,7 +116,7 @@ export function scanFonts(): void {
   })();
 }
 
-/** Reads the Khmer fonts installed on this computer. The browser asks the person the first time; call it from a click. */
+/** Reads the Khmer and English fonts installed on this computer. The browser asks the person the first time; call it from a click. */
 export async function readLocalFonts(): Promise<void> {
   if (textStore.get().localFonts === 'loading') return;
   textStore.patch({ localFonts: 'loading' });

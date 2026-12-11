@@ -1,0 +1,320 @@
+[
+ {
+  "id": "en-barlow-condensed-bold",
+  "label": "Barlow Condensed Bold",
+  "file": "fonts/latin/barlow-condensed-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-black-ops-one",
+  "label": "Black Ops One",
+  "file": "fonts/latin/black-ops-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-bowlby-one-sc",
+  "label": "Bowlby One SC",
+  "file": "fonts/latin/bowlby-one-sc.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-caladea-bold",
+  "label": "Caladea Bold",
+  "file": "fonts/latin/caladea-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-carter-one",
+  "label": "Carter One",
+  "file": "fonts/latin/carter-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-caveat-bold",
+  "label": "Caveat Bold",
+  "file": "fonts/latin/caveat-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-cinzel-black",
+  "label": "Cinzel Black",
+  "file": "fonts/latin/cinzel-black.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-coiny",
+  "label": "Coiny",
+  "file": "fonts/latin/coiny.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-cookie",
+  "label": "Cookie",
+  "file": "fonts/latin/cookie.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-courgette",
+  "label": "Courgette",
+  "file": "fonts/latin/courgette.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-dosis-bold",
+  "label": "Dosis Bold",
+  "file": "fonts/latin/dosis-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-fugaz-one",
+  "label": "Fugaz One",
+  "file": "fonts/latin/fugaz-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-great-vibes",
+  "label": "Great Vibes",
+  "file": "fonts/latin/great-vibes.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-inter-bold",
+  "label": "Inter Bold",
+  "file": "fonts/latin/inter-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-josefin-sans-bold",
+  "label": "Josefin Sans Bold",
+  "file": "fonts/latin/josefin-sans-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-kalam-bold",
+  "label": "Kalam Bold",
+  "file": "fonts/latin/kalam-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-lato",
+  "label": "Lato",
+  "file": "fonts/latin/lato.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-lato-black",
+  "label": "Lato Black",
+  "file": "fonts/latin/lato-black.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-lato-bold",
+  "label": "Lato Bold",
+  "file": "fonts/latin/lato-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-leckerli-one",
+  "label": "Leckerli One",
+  "file": "fonts/latin/leckerli-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-lemon",
+  "label": "Lemon",
+  "file": "fonts/latin/lemon.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-limelight",
+  "label": "Limelight",
+  "file": "fonts/latin/limelight.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-marcellus-sc",
+  "label": "Marcellus SC",
+  "file": "fonts/latin/marcellus-sc.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-montserrat",
+  "label": "Montserrat",
+  "file": "fonts/latin/montserrat.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-montserrat-black",
+  "label": "Montserrat Black",
+  "file": "fonts/latin/montserrat-black.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-montserrat-bold",
+  "label": "Montserrat Bold",
+  "file": "fonts/latin/montserrat-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-norican",
+  "label": "Norican",
+  "file": "fonts/latin/norican.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-noto-sans-bold",
+  "label": "Noto Sans Bold",
+  "file": "fonts/latin/noto-sans-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-noto-serif-bold",
+  "label": "Noto Serif Bold",
+  "file": "fonts/latin/noto-serif-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-open-sans",
+  "label": "Open Sans",
+  "file": "fonts/latin/open-sans.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-open-sans-bold",
+  "label": "Open Sans Bold",
+  "file": "fonts/latin/open-sans-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-orbitron-bold",
+  "label": "Orbitron Bold",
+  "file": "fonts/latin/orbitron-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-oswald",
+  "label": "Oswald",
+  "file": "fonts/latin/oswald.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-oswald-bold",
+  "label": "Oswald Bold",
+  "file": "fonts/latin/oswald-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-permanent-marker",
+  "label": "Permanent Marker",
+  "file": "fonts/latin/permanent-marker.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-playball",
+  "label": "Playball",
+  "file": "fonts/latin/playball.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-quicksand-bold",
+  "label": "Quicksand Bold",
+  "file": "fonts/latin/quicksand-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-raleway-bold",
+  "label": "Raleway Bold",
+  "file": "fonts/latin/raleway-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-roboto",
+  "label": "Roboto",
+  "file": "fonts/latin/roboto.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-roboto-black",
+  "label": "Roboto Black",
+  "file": "fonts/latin/roboto-black.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-roboto-bold",
+  "label": "Roboto Bold",
+  "file": "fonts/latin/roboto-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-roboto-condensed-bold",
+  "label": "Roboto Condensed Bold",
+  "file": "fonts/latin/roboto-condensed-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-roboto-slab-bold",
+  "label": "Roboto Slab Bold",
+  "file": "fonts/latin/roboto-slab-bold.ttf",
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "en-rubik-bold",
+  "label": "Rubik Bold",
+  "file": "fonts/latin/rubik-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-russo-one",
+  "label": "Russo One",
+  "file": "fonts/latin/russo-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-shrikhand",
+  "label": "Shrikhand",
+  "file": "fonts/latin/shrikhand.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-sigmar-one",
+  "label": "Sigmar One",
+  "file": "fonts/latin/sigmar-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-source-sans-pro-bold",
+  "label": "Source Sans Pro Bold",
+  "file": "fonts/latin/source-sans-pro-bold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-spicy-rice",
+  "label": "Spicy Rice",
+  "file": "fonts/latin/spicy-rice.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-teko-semibold",
+  "label": "Teko SemiBold",
+  "file": "fonts/latin/teko-semibold.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-titan-one",
+  "label": "Titan One",
+  "file": "fonts/latin/titan-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-wendy-one",
+  "label": "Wendy One",
+  "file": "fonts/latin/wendy-one.ttf",
+  "licence": "OFL-1.1"
+ },
+ {
+  "id": "en-zilla-slab-bold",
+  "label": "Zilla Slab Bold",
+  "file": "fonts/latin/zilla-slab-bold.ttf",
+  "licence": "OFL-1.1"
+ }
+]

@@ -1,4 +1,5 @@
 import catalog from '../../text/font-catalog.json';
+import latinCatalog from '../../text/font-catalog-latin.json';
 import { outlineText, type OutlineFont } from '../../../engines/text-engine/outline';
 import { buildParts } from '../../../engines/geometry-engine/parts';
 import { glyphPolygons } from '../../text/convert';
@@ -50,12 +51,12 @@ export const khmerChecks: CheckDef[] = [
     }
   },
   {
-    id: 'khmer.font-files', category: 'khmer', kind: 'auto', title: 'audit.c.fontFiles', severity: 'medium', component: 'public/fonts, src/features/text/font-catalog.json',
-    explain: `Asks the server for every bundled Khmer font file (${catalog.length + CORE.length}), without downloading them. A missing file means that font cannot be chosen offline or converted.`,
-    recommend: 'Run scripts/bundle-fonts.py and deploy again; check that public/fonts/khmer is in the output.',
+    id: 'khmer.font-files', category: 'khmer', kind: 'auto', title: 'audit.c.fontFiles', severity: 'medium', component: 'public/fonts, src/features/text/font-catalog.json, font-catalog-latin.json',
+    explain: `Asks the server for every bundled Khmer and English font file (${catalog.length + latinCatalog.length + CORE.length}), without downloading them. A missing file means that font cannot be chosen offline or converted.`,
+    recommend: 'Run scripts/bundle-fonts.py and scripts/bundle-latin-fonts.py and deploy again; check that public/fonts/khmer and public/fonts/latin are in the output.',
     timeout: 60000,
     run: async () => {
-      const files = [...CORE.map(f => ({ label: f.label, file: f.file! })), ...catalog.map(c => ({ label: c.label, file: c.file }))];
+      const files = [...CORE.map(f => ({ label: f.label, file: f.file! })), ...[...catalog, ...latinCatalog].map(c => ({ label: c.label, file: c.file }))];
       const results: { label: string; file: string; status: number; error?: string }[] = [];
       let next = 0;
       const worker = async () => {

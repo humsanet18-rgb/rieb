@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(e.request).catch(() => caches.match('./')));
     return;
   }
-  if (url.pathname.includes('/fonts/khmer/')) {
+  if (url.pathname.includes('/fonts/khmer/') || url.pathname.includes('/fonts/latin/')) {
     e.respondWith(caches.open(FONTS).then(c => c.match(e.request).then(hit => hit ?? fetch(e.request).then(res => {
       if (res.ok) c.put(e.request, res.clone());
       return res;

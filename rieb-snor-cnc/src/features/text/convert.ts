@@ -3,7 +3,7 @@ import { unionPolygons } from '../../engines/vector-engine/boolean';
 import { flatten } from '../../engines/vector-engine/path';
 import type { Polygon } from '../../types/geometry';
 import { canOutline, outlineFont } from './outline-fonts';
-import { renderText, TextRenderError, type FontChoice, type TextRenderResult } from './render';
+import { glyphForFont, renderText, TextRenderError, type FontChoice, type TextRenderResult } from './render';
 
 export interface ConvertInput {
   text: string; font: FontChoice; refGlyph: string; refHeight: number;
@@ -21,7 +21,7 @@ export function asRenderError(e: unknown): unknown {
 export async function shapeOutlines(input: ConvertInput): Promise<OutlineResult> {
   try {
     const font = await outlineFont(input.font);
-    return outlineText(font, { text: input.text, refGlyph: input.refGlyph, refHeight: input.refHeight, align: input.align, lineGap: input.lineGap, tracking: input.tracking });
+    return outlineText(font, { text: input.text, refGlyph: glyphForFont(input.font, input.refGlyph), refHeight: input.refHeight, align: input.align, lineGap: input.lineGap, tracking: input.tracking });
   } catch (e) {
     throw asRenderError(e);
   }
@@ -34,7 +34,7 @@ export function glyphPolygons(r: OutlineResult, join: boolean): Polygon[] {
 }
 
 /**
- * Khmer text to closed outlines in mm. Fonts with a readable file use their real outlines and the parts that
+ * Khmer or English text to closed outlines in mm. Fonts with a readable file use their real outlines and the parts that
  * overlap are joined; other fonts (installed on the computer, or WOFF uploads) are traced from the browser's rendering.
  */
 export async function textToRings(input: ConvertInput, onProgress?: (done: number, total: number) => void): Promise<TextRenderResult> {
@@ -42,5 +42,5 @@ export async function textToRings(input: ConvertInput, onProgress?: (done: numbe
     const r = await shapeOutlines(input);
     return { rings: glyphPolygons(r, true), pxPerMm: 0, refMeasured: r.refMeasured, lines: r.lines, method: 'outline' };
   }
-  return renderText({ text: input.text, font: input.font, refGlyph: input.refGlyph, refHeight: input.refHeight, align: input.align, lineGap: input.lineGap }, onProgress);
+  return renderText({ text: input.text, font: input.font, refGlyph: glyphForFont(input.font, input.refGlyph), refHeight: input.refHeight, align: input.align, lineGap: input.lineGap }, onProgress);
 }
