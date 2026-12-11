@@ -1,7 +1,8 @@
-import { outlineText, OutlineError, type OutlineResult } from '../../engines/text-engine/outline';
+import { needsFallback, outlineText, OutlineError, type OutlineResult } from '../../engines/text-engine/outline';
 import { unionPolygons } from '../../engines/vector-engine/boolean';
 import { flatten } from '../../engines/vector-engine/path';
 import type { Polygon } from '../../types/geometry';
+import { fallbackFont } from './font-info';
 import { canOutline, outlineFont } from './outline-fonts';
 import { glyphForFont, renderText, TextRenderError, type FontChoice, type TextRenderResult } from './render';
 
@@ -20,8 +21,11 @@ export function asRenderError(e: unknown): unknown {
 /** The font's own outlines for the text, laid out and scaled, or an error the text screens can show. */
 export async function shapeOutlines(input: ConvertInput): Promise<OutlineResult> {
   try {
-    const font = await outlineFont(input.font);
-    return outlineText(font, { text: input.text, refGlyph: glyphForFont(input.font, input.refGlyph), refHeight: input.refHeight, align: input.align, lineGap: input.lineGap, tracking: input.tracking });
+    const font = await outlineFont(input.font), refGlyph = glyphForFont(input.font, input.refGlyph);
+    // English letters the font lacks come from a bundled English font, as in a browser; otherwise they are reported missing.
+    const extra = needsFallback(font, input.text + refGlyph) ? fallbackFont(input.font) : undefined;
+    const fallback = extra && extra.id !== input.font.id ? await outlineFont(extra).catch(() => null) : null;
+    return outlineText(font, { text: input.text, refGlyph, refHeight: input.refHeight, align: input.align, lineGap: input.lineGap, tracking: input.tracking }, fallback);
   } catch (e) {
     throw asRenderError(e);
   }

@@ -3,6 +3,7 @@ import { useT, type Key } from '../../app/i18n';
 import { Icon } from '../../components/icons';
 import { useStore } from '../../stores/store';
 import { uiStore } from '../../stores/ui-store';
+import { fallbackFont } from './font-info';
 import { ensureFace, type FontChoice } from './render';
 import { addFontFile, editText, fontOf, readLocalFonts, textStore } from './text-store';
 
@@ -13,18 +14,20 @@ export const openFontStudio = () => uiStore.patch({ dialog: { design: 'fonts' } 
 
 /**
  * The style that shows text in a font, for the text and reference-letter boxes. Lazily loaded fonts are added to the
- * page first; until then the box keeps the interface font.
+ * page first; until then the box keeps the interface font. English letters a Khmer font lacks show in the English
+ * font they will be cut in.
  */
 export function useFontStyle(font: FontChoice | null | undefined): CSSProperties | undefined {
   const [ready, setReady] = useState<string | null>(null);
+  const extra = font ? fallbackFont(font) : undefined;
   useEffect(() => {
     if (!font) return;
     let live = true;
-    ensureFace(font).then(() => { if (live) setReady(font.id); }, () => undefined);
+    Promise.all([ensureFace(font), extra && ensureFace(extra).catch(() => undefined)]).then(() => { if (live) setReady(font.id); }, () => undefined);
     return () => { live = false; };
-  }, [font]);
+  }, [font, extra]);
   if (!font || ready !== font.id) return undefined;
-  return { fontFamily: `"${font.family}", var(--sans)`, fontWeight: font.weight };
+  return { fontFamily: `"${font.family}"${extra ? `, "${extra.family}"` : ''}, var(--sans)`, fontWeight: font.weight };
 }
 
 /** The same for the font chosen in the Text tool. */

@@ -52,7 +52,7 @@ function RowNotices({ v }: { v: RowView }) {
       {v.problem === 'long' && <p className="notice bad">{t('text.tooLong', { max: MAX_CHARS })}</p>}
       {v.problem === 'preset' && <p className="notice bad" role="alert">{t('text.row.noStyle')}</p>}
       {v.problem === 'font' && v.preset && <p className="notice bad" role="alert" data-testid="row-font-missing">{t('text.preset.fontMissing', { name: v.preset.name })}</p>}
-      {typed && !/[ក-៿᧠-᧿]/.test(v.row.text) && <p className="notice warn">{t('text.noKhmer')}</p>}
+      {typed && !/[ក-៿᧠-᧿]/.test(v.row.text) && <p className="hint small" data-testid="row-english">{t('text.noKhmer')}</p>}
       {typeof ratio === 'string' && !v.error && <p className="notice bad">{t(`text.err.${ratio}` as Key)}</p>}
       {v.error && <p className="notice bad" role="alert" data-testid="text-error">{errorText(v.error)}</p>}
     </>

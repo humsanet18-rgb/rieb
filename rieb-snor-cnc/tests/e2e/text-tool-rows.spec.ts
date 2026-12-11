@@ -65,3 +65,21 @@ test('Text tool: three kinds of text in rows → one Convert → three text curv
   await expect(page.getByTestId('tt-text')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Text tool rows: English text in the default Khmer styles, whose fonts have no English letters', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('app')).toBeVisible();
+  await page.getByTestId('lang').click();
+  await page.getByTestId('start-new').click();
+  await page.getByTestId('tt-mode-many').check();
+  // Moul and Battambang Bold have no English letters: those come from a matching English font.
+  await page.getByTestId('tt-input-0').fill('ប្រឡង Exam');
+  await page.getByTestId('tt-input-1').fill('Examination 2026');
+  for (const i of [0, 1]) await expect(page.getByTestId(`text-row-preview-${i}-path`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('row-english')).toHaveCount(1);
+  await expect(page.getByTestId('text-error')).toHaveCount(0);
+  await page.getByTestId('tt-rows-convert').click();
+  await expect(items(page)).toHaveCount(2, { timeout: 60_000 });
+  expect(errors).toEqual([]);
+});
